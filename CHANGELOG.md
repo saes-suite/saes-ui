@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added typed API client bindings (`listBundledDatasets`, `inspectCsv`, `repairCsv`) and corresponding TypeScript interfaces in `src/api/client.ts` and `src/api/types.ts`.
+- Added automated TypeScript unit test suite under `tests/` (`stats.test.ts`, `workspaceCache.test.ts`, `datasetInspection.test.ts`, `apiClient.test.ts`) executed via `pnpm test` (`scripts/run_tests.cjs` + Node built-in test runner) and wired into `make ci` and GitHub Actions.
+
+### Changed
+
+- Aligned `useAnalysis.ts` (`fetchDatasets` and `buildValidationReport`) to treat the Python backend `DatasetValidator` as the single authoritative validator whenever connected, falling back to lightweight client inspection only when offline.
+- Added `GPL-3.0-or-later` license, description, author, and repository metadata to `package.json`.
+
 ## [Released]
 
 ## [0.5.0] — 2026-11-27 (@rorro6787)

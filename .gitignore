@@ -2,6 +2,7 @@
 node_modules/
 dist/
 dist-ssr/
+.test-dist/
 *.local
 
 # Tauri desktop build artifacts

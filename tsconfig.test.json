@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "allowImportingTsExtensions": false,
+    "noEmit": false,
+    "outDir": ".test-dist",
+    "rootDir": ".",
+    "types": ["node"]
+  },
+  "include": [
+    "tests/**/*.ts",
+    "src/lib/stats.ts",
+    "src/lib/workspaceCache.ts",
+    "src/lib/datasetInspection.ts",
+    "src/lib/datasetRepairs.ts",
+    "src/api/client.ts",
+    "src/api/types.ts"
+  ]
+}
