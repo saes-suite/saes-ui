@@ -11,7 +11,7 @@ import {
 } from '../api/types'
 import { enrichCellWithAssumptions } from '../lib/stats'
 import { detectDatasetIssues } from '../lib/datasetRepairs'
-import { analyzeRowByRow, inspectDatasetStructure } from '../lib/datasetInspection'
+import { analyzeRowByRow } from '../lib/datasetInspection'
 import { clearWorkspaceCache } from '../lib/workspaceCache'
 
 export interface DatasetValidityInfo {
@@ -81,73 +81,63 @@ function parseCsvRecords(csvText: string): BenchmarkRecord[] {
 }
 
 /**
- * Builds a robust ValidationResponse by merging backend validation results with
- * direct frontend header and cell inspection.
+ * Builds a ValidationResponse trusting the authoritative Python backend validator
+ * whenever available, falling back to lightweight offline CSV inspection only when disconnected.
  */
 function buildValidationReport(
   backendResponse: ValidationResponse | null,
   csvText: string
 ): ValidationResponse {
-  const issuesInfo = detectDatasetIssues(csvText)
-  const issues: ValidationIssue[] = backendResponse ? [...backendResponse.issues] : []
-
-  // If backend reported missing columns without specifying the column field, extract from message
-  issues.forEach((issue) => {
-    if (!issue.column && issue.message) {
-      const match = issue.message.match(/Missing required column\(s\):\s*([a-zA-Z0-9_,\s]+)/i)
-      if (match && match[1]) {
-        issue.column = match[1].trim()
+  if (backendResponse !== null) {
+    const issues: ValidationIssue[] = backendResponse.issues.map((issue) => {
+      if (!issue.column && issue.message) {
+        const match = issue.message.match(/Missing required column\(s\):\s*([a-zA-Z0-9_,\s]+)/i)
+        if (match && match[1]) {
+          return { ...issue, column: match[1].trim() }
+        }
       }
+      return issue
+    })
+    return {
+      is_valid: backendResponse.is_valid,
+      error_count: backendResponse.error_count,
+      warning_count: backendResponse.warning_count,
+      issues,
     }
-  })
+  }
 
-  // Ensure missing columns detected on frontend are included
+  const issuesInfo = detectDatasetIssues(csvText)
+  const issues: ValidationIssue[] = []
+
   issuesInfo.missingColumns.forEach((col) => {
-    const alreadyPresent = issues.some(
-      (i) =>
-        i.column === col ||
-        (i.issue_type.toLowerCase().includes('missing') &&
-          i.message.toLowerCase().includes(col.toLowerCase()))
-    )
-    if (!alreadyPresent) {
-      issues.push({
-        severity: 'ERROR',
-        issue_type: 'MissingColumns',
-        column: col,
-        message: `Missing required column(s): ${col}`,
-      })
-    }
+    issues.push({
+      severity: 'ERROR',
+      issue_type: 'MissingColumns',
+      column: col,
+      message: `Missing required column(s): ${col}`,
+    })
   })
 
-  // Ensure empty maximize cells detected on frontend are included
   if (issuesInfo.emptyMaximizeRows.length > 0) {
-    const alreadyPresent = issues.some((i) => i.column === 'maximize')
-    if (!alreadyPresent) {
-      issues.push({
-        severity: 'ERROR',
-        issue_type: 'MissingValues',
-        column: 'maximize',
-        row_index: issuesInfo.emptyMaximizeRows[0],
-        message: `Column 'maximize' contains ${issuesInfo.emptyMaximizeRows.length} empty or missing cell(s) (first at row ${issuesInfo.emptyMaximizeRows[0]}).`,
-      })
-    }
+    issues.push({
+      severity: 'ERROR',
+      issue_type: 'MissingValues',
+      column: 'maximize',
+      row_index: issuesInfo.emptyMaximizeRows[0],
+      message: `Column 'maximize' contains ${issuesInfo.emptyMaximizeRows.length} empty or missing cell(s) (first at row ${issuesInfo.emptyMaximizeRows[0]}).`,
+    })
   }
 
-  // Ensure empty value cells detected on frontend are included
   if (issuesInfo.emptyValueRows.length > 0 && !issuesInfo.missingColumns.includes('value')) {
-    const alreadyPresent = issues.some((i) => i.column === 'value')
-    if (!alreadyPresent) {
-      issues.push({
-        severity: 'ERROR',
-        issue_type: 'MissingValues',
-        column: 'value',
-        row_index: issuesInfo.emptyValueRows[0],
-        message: `Column 'value' contains ${issuesInfo.emptyValueRows.length} empty or invalid numeric cell(s).`,
-      })
-    }
+    issues.push({
+      severity: 'ERROR',
+      issue_type: 'MissingValues',
+      column: 'value',
+      row_index: issuesInfo.emptyValueRows[0],
+      message: `Column 'value' contains ${issuesInfo.emptyValueRows.length} empty or invalid numeric cell(s).`,
+    })
   }
 
-  // Ensure row-by-row consistency issues are represented as errors
   const rowAnalysis = analyzeRowByRow(csvText)
   rowAnalysis.issues.forEach((rIssue) => {
     const alreadyPresent = issues.some(
@@ -225,28 +215,26 @@ export function useAnalysis() {
       await Promise.all(
         items.map(async (item) => {
           try {
-            const detail = await apiClient.getDataset(item.filename)
-            const structure = inspectDatasetStructure(detail.content)
-            const rowCheck = analyzeRowByRow(detail.content)
-            const isStructValid = !structure.isMissingEntireColumn && !structure.canMapColumns
-            const isRowsValid = rowCheck.isValid
+            const bVal = await apiClient.validateDatasetFromPath(item.filename)
+            const missingCols = bVal.issues
+              .filter((iss) => iss.issue_type === 'MissingColumns')
+              .flatMap((iss) => {
+                const match = iss.message.match(
+                  /Missing required column\(s\):\s*([a-zA-Z0-9_,\s]+)/i
+                )
+                return match
+                  ? match[1]
+                      .split(',')
+                      .map((c) => c.trim())
+                      .filter(Boolean)
+                  : []
+              })
 
-            let backendOk = true
-            try {
-              const bVal = await apiClient.validateDatasetFromPath(item.filename)
-              backendOk = bVal.is_valid && bVal.error_count === 0
-            } catch {
-              backendOk = false
-            }
-
-            const isValid = isStructValid && isRowsValid && backendOk
             validityMap[item.filename] = {
-              isValid,
-              errorCount: isValid
-                ? 0
-                : Math.max(1, rowCheck.problematicRowsCount + (isStructValid ? 0 : 1)),
-              warningCount: 0,
-              missingColumns: structure.missingColumnsList,
+              isValid: bVal.is_valid && bVal.error_count === 0,
+              errorCount: bVal.error_count,
+              warningCount: bVal.warning_count,
+              missingColumns: missingCols,
             }
           } catch {
             validityMap[item.filename] = {

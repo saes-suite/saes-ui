@@ -1,4 +1,4 @@
-.PHONY: help install dev build-web lint format typecheck ci clean version release-dry-run release-stamp branch
+.PHONY: help install dev build-web lint format typecheck test ci clean version release-dry-run release-stamp branch
 
 SHELL := /bin/bash
 export PATH := $(HOME)/.cargo/bin:/opt/homebrew/bin:$(PATH)
@@ -30,10 +30,13 @@ format: ## Format source files with Prettier and ESLint
 typecheck: ## Run TypeScript typecheck without emitting output
 	pnpm typecheck
 
-ci: lint typecheck ## Run CI quality gates (lint + typecheck)
+test: ## Run TypeScript unit tests via Node's built-in test runner
+	pnpm test
+
+ci: lint typecheck test ## Run CI quality gates (lint + typecheck + unit tests)
 
 clean: ## Clean build artifacts and dist folder
-	rm -rf dist
+	rm -rf dist .test-dist
 
 version: ## Show current version from version.txt
 	@cat version.txt

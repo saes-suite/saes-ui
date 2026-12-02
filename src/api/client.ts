@@ -2,6 +2,10 @@ import axios, { AxiosInstance } from 'axios'
 import {
   AnalysisResponse,
   BayesianCorrelatedTResult,
+  BundledDatasetItem,
+  CSVInspectionResponse,
+  CSVRepairRequest,
+  CSVRepairResponse,
   ChatArtifact,
   ChatRequest,
   ChatResponse,
@@ -101,6 +105,32 @@ export class SaesApiClient {
    */
   public async listDatasets(): Promise<DatasetItem[]> {
     const res = await this.client.get<DatasetItem[]>('/api/v1/datasets')
+    return res.data
+  }
+
+  /**
+   * List curated benchmark datasets bundled with the `saes` Python package
+   */
+  public async listBundledDatasets(): Promise<BundledDatasetItem[]> {
+    const res = await this.client.get<BundledDatasetItem[]>('/api/v1/datasets/bundled')
+    return res.data
+  }
+
+  /**
+   * Inspect raw CSV schema, column mappings, and row-level issues on the Python backend
+   */
+  public async inspectCsv(content: string): Promise<CSVInspectionResponse> {
+    const res = await this.client.post<CSVInspectionResponse>('/api/v1/datasets/inspect', {
+      content,
+    })
+    return res.data
+  }
+
+  /**
+   * Apply column remapping, cell edits, and invalid-row cleanup on the Python backend
+   */
+  public async repairCsv(payload: CSVRepairRequest): Promise<CSVRepairResponse> {
+    const res = await this.client.post<CSVRepairResponse>('/api/v1/datasets/repair', payload)
     return res.data
   }
 

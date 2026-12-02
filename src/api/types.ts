@@ -20,6 +20,50 @@ export interface ValidationResponse {
   issues: ValidationIssue[]
 }
 
+export interface BundledDatasetItem {
+  name: string
+  filename: string
+  description: string
+}
+
+export interface CSVRowIssueResponse {
+  row_index: number
+  column: string
+  issue_type: string
+  found_value: string
+  message: string
+}
+
+export interface CSVInspectionResponse {
+  is_valid: boolean
+  headers: string[]
+  required_columns: string[]
+  missing_columns: string[]
+  suggested_mapping: Record<string, string>
+  total_rows: number
+  valid_rows: number
+  problematic_rows: number
+  problematic_row_indices: number[]
+  issues: CSVRowIssueResponse[]
+}
+
+export interface CSVRepairRequest {
+  content: string
+  column_mapping?: Record<string, string>
+  cell_edits?: Record<number, Record<string, string>>
+  drop_row_indices?: number[]
+  drop_invalid_rows?: boolean
+}
+
+export interface CSVRepairResponse {
+  repaired_csv: string
+  dropped_rows: number
+  edited_cells: number
+  applied_mapping: Record<string, string>
+  remaining_issues: number
+  is_valid: boolean
+}
+
 export interface AssumptionResult {
   name: string
   statistic: number
