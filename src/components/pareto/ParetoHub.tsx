@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
+  Database,
   Eye,
   Layers,
   Loader2,
@@ -13,7 +14,11 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { ParetoCollectionListItem, ParetoCollectionSummary } from '../../api/types'
+import {
+  BundledParetoCollectionInfo,
+  ParetoCollectionListItem,
+  ParetoCollectionSummary,
+} from '../../api/types'
 import { Button } from '../ui/button'
 import {
   Dialog,
@@ -28,12 +33,15 @@ import { CreateParetoStudyModal } from './CreateParetoStudyModal'
 interface ParetoHubProps {
   apiOnline: boolean
   collections: ParetoCollectionListItem[]
+  bundledCollections?: BundledParetoCollectionInfo[]
   selectedCollectionName: string | null
   isLoading: boolean
   isCreatingDemo: boolean
+  loadingBundledName?: string | null
   onVisualize: (name: string) => void
   onDelete: (name: string) => Promise<void>
   onLoadDemo: () => Promise<void>
+  onLoadBundled?: (bundledName: string) => Promise<void>
   onStudyCreated: (summary: ParetoCollectionSummary) => Promise<void>
   onOpenGuide?: () => void
 }
@@ -41,12 +49,15 @@ interface ParetoHubProps {
 export const ParetoHub: React.FC<ParetoHubProps> = ({
   apiOnline,
   collections,
+  bundledCollections = [],
   selectedCollectionName,
   isLoading,
   isCreatingDemo,
+  loadingBundledName = null,
   onVisualize,
   onDelete,
   onLoadDemo,
+  onLoadBundled,
   onStudyCreated,
   onOpenGuide,
 }) => {
@@ -168,6 +179,76 @@ export const ParetoHub: React.FC<ParetoHubProps> = ({
           </div>
         )}
       </div>
+
+      {/* Curated Bundled Pareto Front Benchmarks (served from saes.plugins.pareto) */}
+      {bundledCollections.length > 0 && onLoadBundled && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Database className="w-4 h-4 text-primary" />
+              Curated Bundled Pareto Benchmarks
+              <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground text-xs font-mono font-medium">
+                {bundledCollections.length}
+              </span>
+            </h3>
+            <span className="text-[11px] text-muted-foreground hidden sm:inline">
+              Pre-packaged evolutionary runs with exact analytical reference fronts
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {bundledCollections.map((item) => {
+              const isLoadingThis = loadingBundledName === item.name
+              return (
+                <div
+                  key={item.name}
+                  className="flex flex-col justify-between rounded-xl border border-border/70 bg-card p-4 shadow-sm hover:border-primary/40 transition-colors"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-semibold text-foreground truncate">
+                          {item.title}
+                        </h4>
+                        <p className="text-[11px] font-mono text-muted-foreground truncate">
+                          {item.instances.join(', ')} • {item.algorithms.join(', ')}
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-semibold shrink-0">
+                        {item.n_objectives}D • {item.n_runs} runs
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 pt-3 border-t border-border/60 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono text-muted-foreground truncate">
+                      {item.filename}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onLoadBundled(item.name)}
+                      disabled={!apiOnline || loadingBundledName !== null}
+                      className="h-8 px-3 text-xs gap-1.5 shrink-0"
+                    >
+                      {isLoadingThis ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+                      ) : (
+                        <Layers className="w-3.5 h-3.5 text-primary" />
+                      )}
+                      Load &amp; Visualize
+                    </Button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Studies Grid Section — mirrors DatasetHub */}
       <div className="space-y-4">

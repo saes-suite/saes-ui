@@ -1034,6 +1034,17 @@ export interface PluginRegistryResponse {
 export type ParetoPlotMode =
   'attainment' | 'runs' | 'representative' | 'eaf-diff' | 'small-multiples' | '3d' | 'pcp'
 
+export interface BundledParetoCollectionInfo {
+  name: string
+  filename: string
+  title: string
+  description: string
+  n_objectives: number
+  instances: string[]
+  algorithms: string[]
+  n_runs: number
+}
+
 export interface ParetoCollectionListItem {
   name: string
   instances: string[]

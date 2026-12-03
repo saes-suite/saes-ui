@@ -9,6 +9,7 @@ import { usePlugins } from './hooks/usePlugins'
 import { useTauri } from './hooks/useTauri'
 import { useChat } from './hooks/useChat'
 import {
+  BundledParetoCollectionInfo,
   ParetoCollectionListItem,
   ParetoCollectionSummary,
   StatisticalTestType,
@@ -106,16 +107,24 @@ export function App() {
 
   // Pareto Studies state (mirrors Core Datasets Hub -> Workspace lifecycle)
   const [paretoCollections, setParetoCollections] = useState<ParetoCollectionListItem[]>([])
+  const [bundledParetoCollections, setBundledParetoCollections] = useState<
+    BundledParetoCollectionInfo[]
+  >([])
   const [selectedParetoName, setSelectedParetoName] = useState<string | null>(null)
   const [isLoadingPareto, setIsLoadingPareto] = useState(false)
   const [isCreatingParetoDemo, setIsCreatingParetoDemo] = useState(false)
+  const [loadingBundledPareto, setLoadingBundledPareto] = useState<string | null>(null)
 
   const fetchParetoCollections = useCallback(async () => {
     if (!apiOnline || !hasParetoPlugin) return
     setIsLoadingPareto(true)
     try {
-      const items = await apiClient.listParetoCollections()
+      const [items, bundled] = await Promise.all([
+        apiClient.listParetoCollections(),
+        apiClient.listBundledParetoCollections().catch(() => []),
+      ])
       setParetoCollections(items)
+      setBundledParetoCollections(bundled)
     } catch {
       setParetoCollections([])
     } finally {
@@ -138,6 +147,18 @@ export function App() {
       setView('pareto-visualize')
     } finally {
       setIsCreatingParetoDemo(false)
+    }
+  }
+
+  const handleLoadBundledPareto = async (bundledName: string) => {
+    setLoadingBundledPareto(bundledName)
+    try {
+      const created = await apiClient.loadBundledParetoCollection(bundledName)
+      await fetchParetoCollections()
+      setSelectedParetoName(created.name)
+      setView('pareto-visualize')
+    } finally {
+      setLoadingBundledPareto(null)
     }
   }
 
@@ -443,15 +464,18 @@ export function App() {
           <ParetoHub
             apiOnline={apiOnline}
             collections={paretoCollections}
+            bundledCollections={bundledParetoCollections}
             selectedCollectionName={selectedParetoName}
             isLoading={isLoadingPareto}
             isCreatingDemo={isCreatingParetoDemo}
+            loadingBundledName={loadingBundledPareto}
             onVisualize={(name) => {
               setSelectedParetoName(name)
               setView('pareto-visualize')
             }}
             onDelete={handleDeleteParetoCollection}
             onLoadDemo={handleLoadParetoDemo}
+            onLoadBundled={handleLoadBundledPareto}
             onStudyCreated={handleParetoStudyCreated}
             onOpenGuide={() => {
               setGuideInitialSection('pareto')

@@ -29,10 +29,39 @@ describe('SaesApiClient', () => {
             data: [{ name: 'swarmintelligence', filename: 'swarmintelligence.csv', description: 'demo' }],
           }
         }
+        if (url === '/api/v1/plugins/pareto/bundled') {
+          return {
+            data: [
+              {
+                name: 'zdt_biobjective_fronts',
+                filename: 'zdt_biobjective_fronts.csv',
+                title: 'ZDT Bi-Objective Fronts (2D)',
+                description: '2D ZDT fronts',
+                n_objectives: 2,
+                instances: ['ZDT1', 'ZDT3'],
+                algorithms: ['MOEA/D', 'NSGA-II', 'SPEA2'],
+                n_runs: 15,
+              },
+            ],
+          }
+        }
         return { data: { status: 'ok', version: '2.1.1', service: 'saes-api' } }
       },
       post: async (url: string, body?: unknown) => {
         calls.push({ method: 'POST', url, body })
+        if (url === '/api/v1/plugins/pareto/collections/bundled') {
+          return {
+            data: {
+              name: 'zdt_biobjective_fronts',
+              instances: ['ZDT1', 'ZDT3'],
+              algorithms: ['MOEA/D', 'NSGA-II', 'SPEA2'],
+              total_fronts: 90,
+              total_points: 4901,
+              reference_instances: ['ZDT1', 'ZDT3'],
+              instance_details: {},
+            },
+          }
+        }
         if (url === '/api/v1/datasets/inspect') {
           return {
             data: {
@@ -84,6 +113,13 @@ describe('SaesApiClient', () => {
     const val = await client.validateDatasetFromPath('bench.csv')
     assert.equal(val.is_valid, true)
 
+    const bundledPareto = await client.listBundledParetoCollections()
+    assert.equal(bundledPareto.length, 1)
+    assert.equal(bundledPareto[0].name, 'zdt_biobjective_fronts')
+
+    const loadedPareto = await client.loadBundledParetoCollection('zdt_biobjective_fronts')
+    assert.equal(loadedPareto.name, 'zdt_biobjective_fronts')
+
     assert.deepEqual(
       calls.map((c) => `${c.method} ${c.url}`),
       [
@@ -92,6 +128,8 @@ describe('SaesApiClient', () => {
         'POST /api/v1/datasets/inspect',
         'POST /api/v1/datasets/repair',
         'POST /api/v1/datasets/bench.csv/validate',
+        'GET /api/v1/plugins/pareto/bundled',
+        'POST /api/v1/plugins/pareto/collections/bundled',
       ]
     )
   })

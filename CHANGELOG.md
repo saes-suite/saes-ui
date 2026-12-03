@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added typed API client bindings (`listBundledParetoCollections`, `loadBundledParetoCollection`, `BundledParetoCollectionInfo`) and one-click curated bundled Pareto benchmark cards (`ZDT Bi-Objective Fronts (2D)` and `DTLZ Tri-Objective Fronts (3D)`) in `ParetoHub.tsx`.
+
 ## [Released]
 
 ## [0.6.0] — 2026-12-02 (@rorro6787)
