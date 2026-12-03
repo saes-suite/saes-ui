@@ -3,6 +3,7 @@ import {
   AnalysisResponse,
   BayesianCorrelatedTResult,
   BundledDatasetItem,
+  BundledParetoCollectionInfo,
   CSVInspectionResponse,
   CSVRepairRequest,
   CSVRepairResponse,
@@ -1361,6 +1362,29 @@ export class SaesApiClient {
   }
 
   // ── SAES Pareto & EAF Plugin Endpoints (/api/v1/plugins/pareto) ──────
+
+  public async listBundledParetoCollections(): Promise<BundledParetoCollectionInfo[]> {
+    const res = await this.client.get<BundledParetoCollectionInfo[]>(
+      '/api/v1/plugins/pareto/bundled'
+    )
+    return res.data
+  }
+
+  public async loadBundledParetoCollection(
+    bundledName: string,
+    name?: string
+  ): Promise<ParetoCollectionSummary> {
+    const params: Record<string, string> = { bundled_name: bundledName }
+    if (name && name.trim()) {
+      params.name = name.trim()
+    }
+    const res = await this.client.post<ParetoCollectionSummary>(
+      '/api/v1/plugins/pareto/collections/bundled',
+      null,
+      { params }
+    )
+    return res.data
+  }
 
   public async listParetoCollections(): Promise<ParetoCollectionListItem[]> {
     const res = await this.client.get<ParetoCollectionListItem[]>(
