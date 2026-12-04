@@ -1,7 +1,7 @@
 {
   "name": "saes-ui",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Thin-client React + TypeScript interactive workbench for the Stochastic Algorithm Evaluation Suite (SAES)",
   "license": "GPL-3.0-or-later",
   "author": "Emilio R. Carreira, Antonio J. Nebro",

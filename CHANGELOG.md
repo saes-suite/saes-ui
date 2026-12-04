@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Released]
+
+## [0.8.0] — 2026-12-04 (@rorro6787)
+
 ### Added
 
 - Added optional build-time API URL configuration (`VITE_SAES_API_URL`, `VITE_SAES_AI_URL` in `vite.config.ts` and `Dockerfile`) and same-origin credential handling (`withCredentials` / `credentials: 'include'`) for single-origin reverse-proxy web deployments without affecting local/Desktop defaults.
 - Added `getChatStatus()` API binding, `useChatCapabilities` hook, and `resolveChatCapabilities` helper to adapt the UI cleanly across `local`, `managed`, and `disabled` chatbot modes (hiding the assistant drawer, FAB, Guide triggers, and AI provider settings when disabled, and locking provider/API-key controls in managed web mode).
 - Added read-only built-in benchmark badge and action guards in `DatasetHub.tsx` and `VisualizeWorkspace.tsx`.
-
-## [Released]
 
 ## [0.7.0] — 2026-12-03 (@rorro6787)
 
