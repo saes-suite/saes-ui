@@ -71,6 +71,7 @@
 @layer base {
   html {
     color-scheme: light;
+    overflow-x: clip;
   }
   html.dark {
     color-scheme: dark;
@@ -80,6 +81,7 @@
   }
   body {
     @apply bg-background text-foreground transition-colors duration-150;
+    overflow-x: clip;
     font-feature-settings:
       'rlig' 1,
       'calt' 1;

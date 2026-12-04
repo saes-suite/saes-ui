@@ -8,7 +8,7 @@ interface ExportToolbarProps {
 
 export const ExportToolbar: React.FC<ExportToolbarProps> = ({ onExport, isExporting = false }) => {
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-xs font-medium text-muted-foreground mr-1 hidden sm:inline">
         Export Figure:
       </span>

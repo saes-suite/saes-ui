@@ -449,7 +449,7 @@ export function App() {
       )}
 
       {/* Main App Body */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 lg:p-8">
         {/* VIEW 1: DATASETS HUB (Manage & Upload) */}
         {view === 'hub' && (
           <DatasetHub
@@ -613,14 +613,15 @@ export function App() {
         <button
           type="button"
           onClick={() => setIsChatOpen(true)}
-          className="fixed bottom-5 right-5 z-40 flex items-center gap-2 px-4 py-2.5 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs shadow-lg hover:shadow-primary/25 hover:scale-105 transition-all duration-200 cursor-pointer"
+          className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 flex items-center gap-2 px-3.5 py-2.5 sm:px-4 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs shadow-lg hover:shadow-primary/25 hover:scale-105 transition-all duration-200 cursor-pointer"
+          aria-label="Ask Statistical Consultant"
         >
           {isChatLoading ? (
             <Loader2 className="w-4 h-4 animate-spin text-sky-300" />
           ) : (
             <Sparkles className="w-4 h-4" />
           )}
-          <span>
+          <span className="hidden sm:inline">
             {isChatLoading ? 'Advisor is generating response...' : 'Ask Statistical Consultant'}
           </span>
         </button>

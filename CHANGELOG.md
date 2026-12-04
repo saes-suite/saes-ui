@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added a collapsible first-time user onboarding hero with a 3-step visual workflow, one-click `"Try Sample Benchmark"` launcher, and `All / My Datasets / Built-in` filter pills in `DatasetHub.tsx`.
+
+### Fixed
+
+- Redesigned `Header.tsx`, `ChatDrawer.tsx`, `VisualizeWorkspace.tsx`, and `DatasetHub.tsx` for mobile responsiveness so header buttons never overlap on small screens and secondary controls move into a collapsible mobile drawer.
+- Fixed vertical alignment of the `Built-in` badge pill in `DatasetHub.tsx` so it sits on the exact same height and baseline as `Ready` / `Active` status badges.
+
 ## [Released]
 
 ## [0.8.0] — 2026-12-04 (@rorro6787)
