@@ -286,12 +286,22 @@ export const DatasetHub: React.FC<DatasetHubProps> = ({
                           <FileSpreadsheet className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <h4
-                            className="text-sm font-semibold text-foreground truncate"
-                            title={dataset.name.replace(/\.csv$/i, '')}
-                          >
-                            {dataset.name.replace(/\.csv$/i, '')}
-                          </h4>
+                          <div className="flex items-center gap-1.5">
+                            <h4
+                              className="text-sm font-semibold text-foreground truncate"
+                              title={dataset.name.replace(/\.csv$/i, '')}
+                            >
+                              {dataset.name.replace(/\.csv$/i, '')}
+                            </h4>
+                            {(dataset.readonly || dataset.source === 'builtin') && (
+                              <span
+                                className="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[10px] font-semibold shrink-0"
+                                title="Shared read-only built-in benchmark dataset"
+                              >
+                                Built-in
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
@@ -334,40 +344,48 @@ export const DatasetHub: React.FC<DatasetHubProps> = ({
                     </div>
                   </div>
 
-                  {/* 3 Action Buttons: Delete, Edit, Visualize */}
+                  {/* Action Buttons: Delete (hidden for read-only built-ins), Edit, Visualize */}
                   <div className="mt-5 pt-4 border-t border-border/60 flex items-center justify-between gap-2">
                     {/* 1. DELETE BUTTON */}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setDatasetToDelete(dataset.filename)}
-                      className="h-8 px-2.5 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors"
-                      title="Delete this dataset"
-                    >
-                      <Trash2 className="w-3.5 h-3.5 mr-1 text-rose-500" />
-                      Delete
-                    </Button>
+                    {!(dataset.readonly || dataset.source === 'builtin') ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDatasetToDelete(dataset.filename)}
+                        className="h-8 px-2.5 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors"
+                        title="Delete this dataset"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 mr-1 text-rose-500" />
+                        Delete
+                      </Button>
+                    ) : (
+                      <span className="text-[11px] text-muted-foreground font-medium">
+                        Read-only benchmark
+                      </span>
+                    )}
 
                     <div className="flex items-center gap-1.5">
                       {/* 2. EDIT / REVISE BUTTON */}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => onEdit(dataset.filename)}
-                        className={`h-8 px-3 text-xs gap-1.5 ${
-                          !isDatasetValid
-                            ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300 font-semibold'
-                            : 'text-foreground bg-card hover:bg-muted/70'
-                        }`}
-                        title="Edit dataset entries or fix schema issues"
-                      >
-                        <FileEdit
-                          className={`w-3.5 h-3.5 ${!isDatasetValid ? 'text-amber-700' : 'text-muted-foreground'}`}
-                        />
-                        {!isDatasetValid ? 'Review / Fix' : 'Edit'}
-                      </Button>
+                      {!(dataset.readonly || dataset.source === 'builtin') && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onEdit(dataset.filename)}
+                          className={`h-8 px-3 text-xs gap-1.5 ${
+                            !isDatasetValid
+                              ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300 font-semibold'
+                              : 'text-foreground bg-card hover:bg-muted/70'
+                          }`}
+                          title="Edit dataset entries or fix schema issues"
+                        >
+                          <FileEdit
+                            className={`w-3.5 h-3.5 ${!isDatasetValid ? 'text-amber-700' : 'text-muted-foreground'}`}
+                          />
+                          {!isDatasetValid ? 'Review / Fix' : 'Edit'}
+                        </Button>
+                      )}
 
                       {/* 3. VISUALIZE BUTTON (Available when dataset is valid) */}
                       {isDatasetValid && (

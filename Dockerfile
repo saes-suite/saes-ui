@@ -8,6 +8,10 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY . .
+ARG VITE_SAES_API_URL=""
+ARG VITE_SAES_AI_URL=""
+ENV VITE_SAES_API_URL=$VITE_SAES_API_URL \
+    VITE_SAES_AI_URL=$VITE_SAES_AI_URL
 RUN pnpm build
 
 FROM nginx:1.27-alpine

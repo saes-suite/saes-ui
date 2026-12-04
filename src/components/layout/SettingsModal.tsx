@@ -10,7 +10,12 @@ import {
 import { Button } from '../ui/button'
 import { apiClient } from '../../api/client'
 import { useAISettings } from '../../context/AISettingsContext'
-import { AISettings, PluginManifest, ProviderProbeResponse } from '../../api/types'
+import {
+  AISettings,
+  ChatStatusResponse,
+  PluginManifest,
+  ProviderProbeResponse,
+} from '../../api/types'
 import {
   AlertTriangle,
   Bot,
@@ -46,6 +51,8 @@ interface SettingsModalProps {
   initialTab?: 'server' | 'ai'
   plugins?: PluginManifest[]
   onRefreshPlugins?: () => void
+  chatStatus?: ChatStatusResponse
+  multiuserMode?: boolean
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -56,10 +63,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   initialTab = 'ai',
   plugins = [],
   onRefreshPlugins,
+  chatStatus,
+  multiuserMode = false,
 }) => {
   const { settings: savedAiSettings, updateSettings: saveAiSettings } = useAISettings()
+  const allowProviderConfig = chatStatus ? chatStatus.allow_provider_config : true
+  const effectiveInitialTab: 'server' | 'ai' = allowProviderConfig ? initialTab : 'server'
 
-  const [activeTab, setActiveTab] = useState<'server' | 'ai'>(initialTab)
+  const [activeTab, setActiveTab] = useState<'server' | 'ai'>(effectiveInitialTab)
   const [apiUrl, setApiUrl] = useState<string>(() => apiClient.getBaseUrl())
   const [aiApiUrl, setAiApiUrl] = useState<string>(() => apiClient.getAiBaseUrl())
   const [serverTestStatus, setServerTestStatus] = useState<
@@ -98,7 +109,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   // When opening modal, sync states
   useEffect(() => {
     if (isOpen) {
-      setActiveTab(initialTab)
+      setActiveTab(effectiveInitialTab)
       setApiUrl(apiClient.getBaseUrl())
       setAiApiUrl(apiClient.getAiBaseUrl())
       setAiForm(savedAiSettings)
@@ -113,7 +124,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setPullProgress(null)
       setPullMessage(null)
     }
-  }, [isOpen, initialTab, savedAiSettings])
+  }, [isOpen, effectiveInitialTab, savedAiSettings])
 
   // Reset probe state when changing provider card
   const handleSelectProvider = (prov: AISettings['provider']) => {
@@ -311,12 +322,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             ) : (
               <Server className="w-5 h-5 text-primary" />
             )}
-            {activeTab === 'ai' ? 'AI Provider & Models' : 'Backend Server (Debug)'}
+            {activeTab === 'ai'
+              ? 'AI Provider & Models'
+              : multiuserMode
+                ? 'Deployment Status'
+                : 'Backend Server (Debug)'}
           </DialogTitle>
           <DialogDescription>
             {activeTab === 'ai'
               ? 'Configure AI consultant providers, API keys, and local models.'
-              : 'Configure SAES backend server connection and test connectivity.'}
+              : multiuserMode
+                ? 'Public web session status, managed assistant policy, and installed SAES plugins.'
+                : 'Configure SAES backend server connection and test connectivity.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -326,95 +343,120 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="flex items-center justify-between pb-2 border-b border-border/60">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
                 <Server className="w-3.5 h-3.5" />
-                Backend Server (Debug)
+                {multiuserMode ? 'Web Deployment' : 'Backend Server (Debug)'}
               </span>
-              <button
-                type="button"
-                onClick={() => setActiveTab('ai')}
-                className="text-xs text-primary hover:underline font-medium"
-              >
-                ← Back to AI Settings
-              </button>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">SAES API Server URL</label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={apiUrl}
-                  onChange={(e) => {
-                    setApiUrl(e.target.value)
-                    setServerTestStatus('idle')
-                  }}
-                  placeholder="http://127.0.0.1:8060"
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                />
-                <Button
+              {allowProviderConfig && (
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleTestServerConnection}
-                  disabled={serverTestStatus === 'testing'}
-                  className="flex items-center gap-1.5 shrink-0"
+                  onClick={() => setActiveTab('ai')}
+                  className="text-xs text-primary hover:underline font-medium"
                 >
-                  {serverTestStatus === 'testing' ? (
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    'Test'
-                  )}
-                </Button>
-              </div>
-              {serverTestStatus === 'success' && (
-                <p className="text-xs text-emerald-500 flex items-center gap-1 font-medium">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> SAES API Connected
-                </p>
-              )}
-              {serverTestStatus === 'failed' && (
-                <p className="text-xs text-amber-500 flex items-center gap-1 font-medium">
-                  <XCircle className="w-3.5 h-3.5" /> SAES API Offline
-                </p>
+                  ← Back to AI Settings
+                </button>
               )}
             </div>
+            {multiuserMode ? (
+              <div className="space-y-2.5 p-3 rounded-lg bg-muted/30 border border-border/50 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-muted-foreground">Session Mode:</span>
+                  <span className="font-medium text-foreground">
+                    Isolated Web Session (Anonymous)
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-muted-foreground">AI Assistant:</span>
+                  <span className="font-medium text-foreground">
+                    {chatStatus?.enabled
+                      ? `Managed (${[chatStatus.provider, chatStatus.model].filter(Boolean).join(' / ') || 'server configured'})`
+                      : 'Disabled on this server'}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-foreground">SAES API Server URL</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={apiUrl}
+                      onChange={(e) => {
+                        setApiUrl(e.target.value)
+                        setServerTestStatus('idle')
+                      }}
+                      placeholder="http://127.0.0.1:8060"
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleTestServerConnection}
+                      disabled={serverTestStatus === 'testing'}
+                      className="flex items-center gap-1.5 shrink-0"
+                    >
+                      {serverTestStatus === 'testing' ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        'Test'
+                      )}
+                    </Button>
+                  </div>
+                  {serverTestStatus === 'success' && (
+                    <p className="text-xs text-emerald-500 flex items-center gap-1 font-medium">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> SAES API Connected
+                    </p>
+                  )}
+                  {serverTestStatus === 'failed' && (
+                    <p className="text-xs text-amber-500 flex items-center gap-1 font-medium">
+                      <XCircle className="w-3.5 h-3.5" /> SAES API Offline
+                    </p>
+                  )}
+                </div>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">SAES-AI API Server URL</label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={aiApiUrl}
-                  onChange={(e) => {
-                    setAiApiUrl(e.target.value)
-                    setAiServerTestStatus('idle')
-                  }}
-                  placeholder="http://127.0.0.1:8070"
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleTestAiServerConnection}
-                  disabled={aiServerTestStatus === 'testing'}
-                  className="flex items-center gap-1.5 shrink-0"
-                >
-                  {aiServerTestStatus === 'testing' ? (
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    'Test'
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-foreground">
+                    SAES-AI API Server URL
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={aiApiUrl}
+                      onChange={(e) => {
+                        setAiApiUrl(e.target.value)
+                        setAiServerTestStatus('idle')
+                      }}
+                      placeholder="http://127.0.0.1:8070"
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleTestAiServerConnection}
+                      disabled={aiServerTestStatus === 'testing'}
+                      className="flex items-center gap-1.5 shrink-0"
+                    >
+                      {aiServerTestStatus === 'testing' ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        'Test'
+                      )}
+                    </Button>
+                  </div>
+                  {aiServerTestStatus === 'success' && (
+                    <p className="text-xs text-emerald-500 flex items-center gap-1 font-medium">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> SAES-AI Connected
+                    </p>
                   )}
-                </Button>
-              </div>
-              {aiServerTestStatus === 'success' && (
-                <p className="text-xs text-emerald-500 flex items-center gap-1 font-medium">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> SAES-AI Connected
-                </p>
-              )}
-              {aiServerTestStatus === 'failed' && (
-                <p className="text-xs text-amber-500 flex items-center gap-1 font-medium">
-                  <XCircle className="w-3.5 h-3.5" /> SAES-AI Offline
-                </p>
-              )}
-            </div>
+                  {aiServerTestStatus === 'failed' && (
+                    <p className="text-xs text-amber-500 flex items-center gap-1 font-medium">
+                      <XCircle className="w-3.5 h-3.5" /> SAES-AI Offline
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
 
             <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30 border border-border/50 text-xs">
               <div className="flex items-center gap-2">
@@ -489,7 +531,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         )}
 
         {/* Tab 2: AI Provider Settings */}
-        {activeTab === 'ai' && (
+        {allowProviderConfig && activeTab === 'ai' && (
           <div className="space-y-4 py-3">
             {/* Provider Selection Cards */}
             <div className="space-y-2">
@@ -1187,7 +1229,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         )}
 
         <DialogFooter className="flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 mt-3">
-          {activeTab === 'ai' ? (
+          {allowProviderConfig && activeTab === 'ai' ? (
             <button
               type="button"
               onClick={() => setActiveTab('server')}
@@ -1200,10 +1242,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <span />
           )}
           <div className="flex items-center justify-end gap-2">
-            <Button variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button onClick={handleSave}>Save Configuration</Button>
+            {multiuserMode && !allowProviderConfig ? (
+              <Button variant="outline" onClick={onClose}>
+                Close
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" onClick={onClose}>
+                  Cancel
+                </Button>
+                <Button onClick={handleSave}>Save Configuration</Button>
+              </>
+            )}
           </div>
         </DialogFooter>
       </DialogContent>

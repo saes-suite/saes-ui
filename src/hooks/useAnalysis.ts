@@ -33,6 +33,9 @@ export interface AnalysisState {
   isAnalyzing: boolean
   error: string | null
   apiOnline: boolean
+  multiuserMode: boolean
+  maxUploadMb: number | null
+  maxDatasetsPerSession: number | null
   datasets: DatasetItem[]
   datasetsValidity: Record<string, DatasetValidityInfo>
   selectedDatasetFilename: string | null
@@ -199,6 +202,9 @@ export function useAnalysis() {
     isAnalyzing: false,
     error: null,
     apiOnline: false,
+    multiuserMode: false,
+    maxUploadMb: null,
+    maxDatasetsPerSession: null,
     datasets: [],
     datasetsValidity: {},
     selectedDatasetFilename: null,
@@ -267,7 +273,13 @@ export function useAnalysis() {
       const isOnline = res.status === 'ok'
       const wasOnline = apiOnlineRef.current
       apiOnlineRef.current = isOnline
-      setState((prev) => ({ ...prev, apiOnline: isOnline }))
+      setState((prev) => ({
+        ...prev,
+        apiOnline: isOnline,
+        multiuserMode: Boolean(res.multiuser_mode),
+        maxUploadMb: res.max_upload_mb ?? null,
+        maxDatasetsPerSession: res.max_datasets_per_session ?? null,
+      }))
       // Fetch datasets only on initial connect or when connection is restored after being offline
       if (isOnline && (!initialDatasetsFetchedRef.current || !wasOnline)) {
         initialDatasetsFetchedRef.current = true

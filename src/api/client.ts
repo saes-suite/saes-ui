@@ -1,4 +1,7 @@
 import axios, { AxiosInstance } from 'axios'
+
+declare const __SAES_API_URL__: string | undefined
+declare const __SAES_AI_URL__: string | undefined
 import {
   AnalysisResponse,
   BayesianCorrelatedTResult,
@@ -10,6 +13,7 @@ import {
   ChatArtifact,
   ChatRequest,
   ChatResponse,
+  ChatStatusResponse,
   DataExplorationQueryParams,
   DataExplorationResponse,
   DatasetDetail,
@@ -40,31 +44,80 @@ import {
   ValidationResponse,
 } from './types'
 
+export const DEFAULT_LOCAL_API_URL = 'http://127.0.0.1:8060'
+export const DEFAULT_LOCAL_AI_URL = 'http://127.0.0.1:8070'
+
+/**
+ * Determine whether cookies should be attached for the given API base URL.
+ * Same-origin relative paths (e.g. `/api`, `/ai`) or matching browser origins
+ * send `HttpOnly` session cookies automatically without triggering cross-origin
+ * wildcard CORS conflicts in local/desktop development.
+ */
+export function shouldSendCredentials(baseUrl: string, currentOrigin?: string): boolean {
+  const trimmed = (baseUrl || '').trim()
+  if (!trimmed || trimmed.startsWith('/')) {
+    return true
+  }
+  const origin =
+    currentOrigin ??
+    (typeof window !== 'undefined' && window.location ? window.location.origin : undefined)
+  if (!origin) return false
+  try {
+    return new URL(trimmed).origin === origin
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Resolve default core and AI API base URLs.
+ * Build-time relative proxy paths (e.g. `/api`, `/ai`) take precedence over
+ * stale `localStorage` localhost overrides in single-origin web deployments.
+ */
+export function resolveDefaultApiUrls(options?: {
+  envApiUrl?: string
+  envAiUrl?: string
+  storedApiUrl?: string | null
+  storedAiUrl?: string | null
+}): { apiUrl: string; aiUrl: string } {
+  const envApi = (options?.envApiUrl || '').trim()
+  const envAi = (options?.envAiUrl || '').trim()
+  const storedApi = (options?.storedApiUrl || '').trim()
+  const storedAi = (options?.storedAiUrl || '').trim()
+
+  const apiUrl = envApi.startsWith('/') ? envApi : storedApi || envApi || DEFAULT_LOCAL_API_URL
+  const aiUrl = envAi.startsWith('/') ? envAi : storedAi || envAi || DEFAULT_LOCAL_AI_URL
+
+  return { apiUrl, aiUrl }
+}
+
 export class SaesApiClient {
   private client: AxiosInstance
   private aiClient: AxiosInstance
   private baseUrl: string
   private aiBaseUrl: string
+  private defaultAiBaseUrl: string
 
-  constructor(
-    baseUrl: string = 'http://127.0.0.1:8060',
-    aiBaseUrl: string = 'http://127.0.0.1:8070'
-  ) {
+  constructor(baseUrl: string = DEFAULT_LOCAL_API_URL, aiBaseUrl: string = DEFAULT_LOCAL_AI_URL) {
     this.baseUrl = baseUrl
     this.aiBaseUrl = aiBaseUrl
+    this.defaultAiBaseUrl = aiBaseUrl
     this.client = axios.create({
       baseURL: this.baseUrl,
       timeout: 30000,
+      withCredentials: shouldSendCredentials(this.baseUrl),
     })
     this.aiClient = axios.create({
       baseURL: this.aiBaseUrl,
       timeout: 30000,
+      withCredentials: shouldSendCredentials(this.aiBaseUrl),
     })
   }
 
   public setBaseUrl(newUrl: string): void {
     this.baseUrl = newUrl
     this.client.defaults.baseURL = newUrl
+    this.client.defaults.withCredentials = shouldSendCredentials(newUrl)
   }
 
   public getBaseUrl(): string {
@@ -74,11 +127,13 @@ export class SaesApiClient {
   public setAiBaseUrl(newUrl: string): void {
     this.aiBaseUrl = newUrl
     this.aiClient.defaults.baseURL = newUrl
+    this.aiClient.defaults.withCredentials = shouldSendCredentials(newUrl)
   }
 
   public resetAiBaseUrl(): void {
-    this.aiBaseUrl = 'http://127.0.0.1:8070'
+    this.aiBaseUrl = this.defaultAiBaseUrl || DEFAULT_LOCAL_AI_URL
     this.aiClient.defaults.baseURL = this.aiBaseUrl
+    this.aiClient.defaults.withCredentials = shouldSendCredentials(this.aiBaseUrl)
   }
 
   public getAiBaseUrl(): string {
@@ -98,6 +153,16 @@ export class SaesApiClient {
    */
   public async getAiHealth(): Promise<HealthResponse> {
     const res = await this.aiClient.get<HealthResponse>('/health')
+    return res.data
+  }
+
+  /**
+   * Query SAES-AI chatbot capability & deployment policy status
+   */
+  public async getChatStatus(): Promise<ChatStatusResponse> {
+    const res = await this.aiClient.get<ChatStatusResponse>('/api/v1/chat/status', {
+      timeout: 4000,
+    })
     return res.data
   }
 
@@ -1054,6 +1119,7 @@ export class SaesApiClient {
       headers: {
         'Content-Type': 'application/json',
       },
+      credentials: shouldSendCredentials(this.getAiBaseUrl()) ? 'include' : 'same-origin',
       body: JSON.stringify(req),
       signal,
     })
@@ -1294,6 +1360,7 @@ export class SaesApiClient {
     const res = await fetch(targetUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: shouldSendCredentials(this.getAiBaseUrl()) ? 'include' : 'same-origin',
       body: JSON.stringify({ name, base_url: baseUrl || undefined }),
     })
 
@@ -1513,10 +1580,15 @@ export class SaesApiClient {
   }
 }
 
-// Global default instance with configurable base url from localStorage if present
+// Global default instance honoring build-time proxy URLs and localStorage overrides
+const buildApiUrl = typeof __SAES_API_URL__ !== 'undefined' ? __SAES_API_URL__ : ''
+const buildAiUrl = typeof __SAES_AI_URL__ !== 'undefined' ? __SAES_AI_URL__ : ''
 const storedBaseUrl = typeof window !== 'undefined' ? localStorage.getItem('saes_api_url') : null
 const storedAiBaseUrl = typeof window !== 'undefined' ? localStorage.getItem('saes_ai_url') : null
-export const apiClient = new SaesApiClient(
-  storedBaseUrl || 'http://127.0.0.1:8060',
-  storedAiBaseUrl || undefined
-)
+const resolvedUrls = resolveDefaultApiUrls({
+  envApiUrl: buildApiUrl,
+  envAiUrl: buildAiUrl,
+  storedApiUrl: storedBaseUrl,
+  storedAiUrl: storedAiBaseUrl,
+})
+export const apiClient = new SaesApiClient(resolvedUrls.apiUrl, resolvedUrls.aiUrl)

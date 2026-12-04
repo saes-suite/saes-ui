@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { SaesApiClient } from '../src/api/client'
+import {
+  SaesApiClient,
+  resolveDefaultApiUrls,
+  shouldSendCredentials,
+} from '../src/api/client'
+import { resolveChatCapabilities } from '../src/lib/chatCapabilities'
 
 describe('SaesApiClient', () => {
   it('manages core and AI service base URLs cleanly', () => {
@@ -132,5 +137,83 @@ describe('SaesApiClient', () => {
         'POST /api/v1/plugins/pareto/collections/bundled',
       ]
     )
+  })
+
+  it('resolves single-origin web proxy URLs, credentials, and chatbot capabilities', async () => {
+    // 1. Default local/desktop mode preserves localhost defaults and localStorage overrides
+    const localDefault = resolveDefaultApiUrls({})
+    assert.equal(localDefault.apiUrl, 'http://127.0.0.1:8060')
+    assert.equal(localDefault.aiUrl, 'http://127.0.0.1:8070')
+
+    const localOverride = resolveDefaultApiUrls({
+      storedApiUrl: 'http://localhost:9060',
+      storedAiUrl: 'http://localhost:9070',
+    })
+    assert.equal(localOverride.apiUrl, 'http://localhost:9060')
+    assert.equal(localOverride.aiUrl, 'http://localhost:9070')
+
+    // 2. Single-origin web mode (`/api`, `/ai`) takes precedence over stale localhost localStorage
+    const webMode = resolveDefaultApiUrls({
+      envApiUrl: '/api',
+      envAiUrl: '/ai',
+      storedApiUrl: 'http://127.0.0.1:8060',
+      storedAiUrl: 'http://127.0.0.1:8070',
+    })
+    assert.equal(webMode.apiUrl, '/api')
+    assert.equal(webMode.aiUrl, '/ai')
+
+    // 3. Credentials attached for same-origin proxy paths, not cross-origin localhost
+    assert.equal(shouldSendCredentials('/api'), true)
+    assert.equal(shouldSendCredentials('/ai'), true)
+    assert.equal(shouldSendCredentials('https://saes.example.org/api', 'https://saes.example.org'), true)
+    assert.equal(shouldSendCredentials('http://127.0.0.1:8060', 'http://localhost:1420'), false)
+
+    // 4. Chatbot capability resolution across local, managed, and disabled deployments
+    const localFallback = resolveChatCapabilities(null, false)
+    assert.equal(localFallback.enabled, true)
+    assert.equal(localFallback.mode, 'local')
+    assert.equal(localFallback.allow_provider_config, true)
+
+    const webNoAiFallback = resolveChatCapabilities(null, true)
+    assert.equal(webNoAiFallback.enabled, false)
+    assert.equal(webNoAiFallback.mode, 'disabled')
+    assert.equal(webNoAiFallback.allow_provider_config, false)
+
+    const webManaged = resolveChatCapabilities(
+      {
+        enabled: true,
+        mode: 'managed',
+        allow_provider_config: false,
+        multiuser_mode: true,
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+      },
+      true
+    )
+    assert.equal(webManaged.enabled, true)
+    assert.equal(webManaged.mode, 'managed')
+    assert.equal(webManaged.allow_provider_config, false)
+    assert.equal(webManaged.provider, 'openai')
+
+    // 5. Client getChatStatus calls `/api/v1/chat/status` on aiClient
+    const client = new SaesApiClient('/api', '/ai')
+    const aiCalls: string[] = []
+    ;(client as unknown as { aiClient: { get: (u: string) => Promise<{ data: unknown }> } }).aiClient = {
+      get: async (url: string) => {
+        aiCalls.push(url)
+        return {
+          data: {
+            enabled: false,
+            mode: 'disabled',
+            allow_provider_config: false,
+            multiuser_mode: true,
+          },
+        }
+      },
+    }
+    const status = await client.getChatStatus()
+    assert.deepEqual(aiCalls, ['/api/v1/chat/status'])
+    assert.equal(status.enabled, false)
+    assert.equal(status.mode, 'disabled')
   })
 })

@@ -46,6 +46,7 @@ interface VisualizeWorkspaceProps {
   onBackToHub: () => void
   onOpenEditor: () => void
   onOpenChat: () => void
+  isReadonlyDataset?: boolean
 }
 
 export type WorkspaceTab = 'data' | 'stats' | 'charts' | 'profiles' | 'power' | 'reproducibility'
@@ -68,6 +69,7 @@ export const VisualizeWorkspace: React.FC<VisualizeWorkspaceProps> = ({
   onBackToHub,
   onOpenEditor,
   onOpenChat: _onOpenChat,
+  isReadonlyDataset = false,
 }) => {
   const [internalTab, setInternalTab] = useState<WorkspaceTab>('data')
   const activeTab = controlledTab ?? internalTab
@@ -196,18 +198,20 @@ export const VisualizeWorkspace: React.FC<VisualizeWorkspaceProps> = ({
             ))}
           </div>
 
-          {/* Quick Edit Data button */}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onOpenEditor}
-            className="h-8 gap-1.5 text-xs bg-card"
-            title="Edit dataset values"
-          >
-            <FileEdit className="w-3.5 h-3.5 text-muted-foreground" />
-            Edit Data
-          </Button>
+          {/* Quick Edit Data button (hidden for read-only built-in datasets) */}
+          {!isReadonlyDataset && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onOpenEditor}
+              className="h-8 gap-1.5 text-xs bg-card"
+              title="Edit dataset values"
+            >
+              <FileEdit className="w-3.5 h-3.5 text-muted-foreground" />
+              Edit Data
+            </Button>
+          )}
         </div>
       </div>
 
