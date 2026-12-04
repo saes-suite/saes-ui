@@ -18,6 +18,7 @@ import { ChatMessage } from './ChatMessage'
 import { QuickChips } from './QuickChips'
 import { ChatAttachment, ChatMessageItem } from '../../hooks/useChat'
 import { useAISettings } from '../../context/AISettingsContext'
+import { ChatStatusResponse } from '../../api/types'
 
 interface ChatDrawerProps {
   isOpen: boolean
@@ -31,6 +32,7 @@ interface ChatDrawerProps {
   onSendMessage: (query: string) => void
   onClearHistory: () => void
   onOpenSettings?: () => void
+  chatStatus?: ChatStatusResponse
 }
 
 export const ChatDrawer: React.FC<ChatDrawerProps> = ({
@@ -45,8 +47,11 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
   onSendMessage,
   onClearHistory,
   onOpenSettings,
+  chatStatus,
 }) => {
   const { settings: aiSettings } = useAISettings()
+  const isManagedMode =
+    chatStatus?.mode === 'managed' || chatStatus?.allow_provider_config === false
   const [input, setInput] = useState('')
   const [isExpanded, setIsExpanded] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
@@ -101,6 +106,15 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
   }
 
   const getProviderBadge = () => {
+    if (isManagedMode) {
+      const label = [chatStatus?.provider, chatStatus?.model].filter(Boolean).join(' · ')
+      return (
+        <span className="inline-flex items-center gap-1 text-[10px] text-indigo-600 dark:text-indigo-400 font-medium">
+          <Sparkles className="w-3 h-3" />
+          Managed AI{label ? `: ${label}` : ''}
+        </span>
+      )
+    }
     if (aiSettings.provider === 'local') {
       return (
         <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
@@ -169,15 +183,21 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
               SAES Chatbot
             </h3>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted/60 hover:bg-muted text-[10px] transition-colors border border-border/50 cursor-pointer"
-                title="Configure AI Engine & Models"
-              >
-                {getProviderBadge()}
-                <Settings className="w-2.5 h-2.5 text-muted-foreground ml-0.5" />
-              </button>
+              {isManagedMode ? (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted/60 text-[10px] border border-border/50">
+                  {getProviderBadge()}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted/60 hover:bg-muted text-[10px] transition-colors border border-border/50 cursor-pointer"
+                  title="Configure AI Engine & Models"
+                >
+                  {getProviderBadge()}
+                  <Settings className="w-2.5 h-2.5 text-muted-foreground ml-0.5" />
+                </button>
+              )}
             </div>
           </div>
         </div>

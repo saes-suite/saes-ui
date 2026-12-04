@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { apiClient } from '../api/client'
-import { AnalysisResponse, ChatArtifact, ToolCallEvent, UIAction } from '../api/types'
+import { AnalysisResponse, ChatArtifact, ChatbotMode, ToolCallEvent, UIAction } from '../api/types'
 import { useAISettings } from '../context/AISettingsContext'
 
 export interface ChatAttachment {
@@ -61,7 +61,8 @@ export function useChat(
   datasetName: string | null = null,
   currentView: string | null = null,
   currentTab: string | null = null,
-  onUIAction?: (action: UIAction) => void
+  onUIAction?: (action: UIAction) => void,
+  chatMode: ChatbotMode = 'local'
 ) {
   const { settings: aiSettings } = useAISettings()
   const [messages, setMessages] = useState<ChatMessageItem[]>(loadStoredMessages)
@@ -152,20 +153,24 @@ export function useChat(
         let model: string | undefined
         let apiKey: string | undefined
         let baseUrl: string | undefined
+        let provider: string | undefined
 
-        if (aiSettings.provider === 'local') {
-          model = aiSettings.localModel
-          baseUrl = aiSettings.localBaseUrl
-        } else if (aiSettings.provider === 'openai') {
-          model = aiSettings.openaiModel
-          apiKey = aiSettings.openaiApiKey || undefined
-          baseUrl = aiSettings.openaiBaseUrl || undefined
-        } else if (aiSettings.provider === 'anthropic') {
-          model = aiSettings.anthropicModel
-          apiKey = aiSettings.anthropicApiKey || undefined
-        } else if (aiSettings.provider === 'gemini') {
-          model = aiSettings.geminiModel
-          apiKey = aiSettings.geminiApiKey || undefined
+        if (chatMode === 'local') {
+          provider = aiSettings.provider
+          if (aiSettings.provider === 'local') {
+            model = aiSettings.localModel
+            baseUrl = aiSettings.localBaseUrl
+          } else if (aiSettings.provider === 'openai') {
+            model = aiSettings.openaiModel
+            apiKey = aiSettings.openaiApiKey || undefined
+            baseUrl = aiSettings.openaiBaseUrl || undefined
+          } else if (aiSettings.provider === 'anthropic') {
+            model = aiSettings.anthropicModel
+            apiKey = aiSettings.anthropicApiKey || undefined
+          } else if (aiSettings.provider === 'gemini') {
+            model = aiSettings.geminiModel
+            apiKey = aiSettings.geminiApiKey || undefined
+          }
         }
 
         const chatReq = {
@@ -178,10 +183,10 @@ export function useChat(
           current_tab: currentTab || undefined,
           history: historyPayload,
           alpha: alpha,
-          provider: aiSettings.provider,
-          model,
-          api_key: apiKey,
-          base_url: baseUrl,
+          ...(provider ? { provider } : {}),
+          ...(model !== undefined ? { model } : {}),
+          ...(apiKey !== undefined ? { api_key: apiKey } : {}),
+          ...(baseUrl !== undefined ? { base_url: baseUrl } : {}),
         }
 
         try {
@@ -333,6 +338,7 @@ export function useChat(
       currentView,
       currentTab,
       aiSettings,
+      chatMode,
       attachment,
       messages,
       onUIAction,

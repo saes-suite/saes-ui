@@ -16,6 +16,7 @@
     "src/lib/workspaceCache.ts",
     "src/lib/datasetInspection.ts",
     "src/lib/datasetRepairs.ts",
+    "src/lib/chatCapabilities.ts",
     "src/api/client.ts",
     "src/api/types.ts"
   ]

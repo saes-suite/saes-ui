@@ -8,6 +8,7 @@ import { useAnalysis } from './hooks/useAnalysis'
 import { usePlugins } from './hooks/usePlugins'
 import { useTauri } from './hooks/useTauri'
 import { useChat } from './hooks/useChat'
+import { useChatCapabilities } from './hooks/useChatCapabilities'
 import {
   BundledParetoCollectionInfo,
   ParetoCollectionListItem,
@@ -87,6 +88,7 @@ export function App() {
     isAnalyzing,
     error,
     apiOnline,
+    multiuserMode,
     datasets,
     datasetsValidity,
     selectedDatasetFilename,
@@ -104,6 +106,12 @@ export function App() {
 
   const { plugins, hasPlugin, refreshPlugins } = usePlugins(apiOnline)
   const hasParetoPlugin = hasPlugin('pareto')
+  const { chatStatus, refreshChatStatus } = useChatCapabilities(apiOnline, multiuserMode)
+  const isChatEnabled = chatStatus.enabled
+  const activeDatasetMeta = datasets.find((d) => d.filename === selectedDatasetFilename)
+  const isActiveDatasetReadonly = Boolean(
+    activeDatasetMeta?.readonly || activeDatasetMeta?.source === 'builtin'
+  )
 
   // Pareto Studies state (mirrors Core Datasets Hub -> Workspace lifecycle)
   const [paretoCollections, setParetoCollections] = useState<ParetoCollectionListItem[]>([])
@@ -246,8 +254,15 @@ export function App() {
     isDatasetView ? selectedDatasetFilename : null,
     view,
     view === 'visualize' ? workspaceTab : null,
-    handleUIAction
+    handleUIAction,
+    chatStatus.mode
   )
+
+  useEffect(() => {
+    if (!isChatEnabled && isChatOpen) {
+      setIsChatOpen(false)
+    }
+  }, [isChatEnabled, isChatOpen, setIsChatOpen])
 
   // Confirm saving dataset with user-chosen name and conflict check
   const handleConfirmSaveDataset = async (finalFilename: string) => {
@@ -382,10 +397,20 @@ export function App() {
           setView(view === 'guide' ? 'hub' : 'guide')
         }}
         isGuideActive={view === 'guide'}
-        onRefreshHealth={checkHealth}
-        onToggleChat={() => setIsChatOpen(!isChatOpen)}
-        isChatOpen={isChatOpen}
-        onOpenSettings={(tab) => setSettingsModal({ isOpen: true, initialTab: tab || 'ai' })}
+        onRefreshHealth={() => {
+          checkHealth()
+          refreshChatStatus()
+        }}
+        onToggleChat={() => {
+          if (isChatEnabled) setIsChatOpen(!isChatOpen)
+        }}
+        isChatOpen={isChatEnabled && isChatOpen}
+        onOpenSettings={(tab) =>
+          setSettingsModal({
+            isOpen: true,
+            initialTab: chatStatus.allow_provider_config ? tab || 'ai' : 'server',
+          })
+        }
       />
 
       {/* API Offline Warning Banner */}
@@ -396,7 +421,7 @@ export function App() {
               <WifiOff className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
               <span>
                 <strong>Backend API Disconnected:</strong> The SAES backend service is offline.
-                Connect to http://127.0.0.1:8060 for schema validation and automated hypothesis
+                Connect to {apiClient.getBaseUrl()} for schema validation and automated hypothesis
                 testing.
               </span>
             </div>
@@ -455,7 +480,10 @@ export function App() {
               setView('visualize')
             }}
             onTryParetoDemo={handleLoadParetoDemo}
-            onOpenChat={() => setIsChatOpen(true)}
+            onOpenChat={() => {
+              if (isChatEnabled) setIsChatOpen(true)
+            }}
+            chatEnabled={isChatEnabled}
           />
         )}
 
@@ -572,13 +600,16 @@ export function App() {
               setEditorOriginView('visualize')
               setView('editor')
             }}
-            onOpenChat={() => setIsChatOpen(true)}
+            onOpenChat={() => {
+              if (isChatEnabled) setIsChatOpen(true)
+            }}
+            isReadonlyDataset={isActiveDatasetReadonly}
           />
         )}
       </main>
 
-      {/* Floating Action Button for AI Consultant (when drawer is closed) */}
-      {!isChatOpen && (
+      {/* Floating Action Button for AI Consultant (hidden when chatbot is disabled) */}
+      {isChatEnabled && !isChatOpen && (
         <button
           type="button"
           onClick={() => setIsChatOpen(true)}
@@ -595,30 +626,43 @@ export function App() {
         </button>
       )}
 
-      {/* Embedded AI Consultant Drawer */}
-      <ChatDrawer
-        isOpen={isChatOpen}
-        onClose={() => setIsChatOpen(false)}
-        messages={messages}
-        isLoading={isChatLoading}
-        error={chatError}
-        attachment={chatAttachment}
-        onAttachFile={attachChatFile}
-        onClearAttachment={clearChatAttachment}
-        onSendMessage={sendChatMessage}
-        onClearHistory={clearChatHistory}
-        onOpenSettings={() => setSettingsModal({ isOpen: true, initialTab: 'ai' })}
-      />
+      {/* Embedded AI Consultant Drawer (hidden cleanly when chatbot is disabled) */}
+      {isChatEnabled && (
+        <ChatDrawer
+          isOpen={isChatOpen}
+          onClose={() => setIsChatOpen(false)}
+          messages={messages}
+          isLoading={isChatLoading}
+          error={chatError}
+          attachment={chatAttachment}
+          onAttachFile={attachChatFile}
+          onClearAttachment={clearChatAttachment}
+          onSendMessage={sendChatMessage}
+          onClearHistory={clearChatHistory}
+          onOpenSettings={() =>
+            setSettingsModal({
+              isOpen: true,
+              initialTab: chatStatus.allow_provider_config ? 'ai' : 'server',
+            })
+          }
+          chatStatus={chatStatus}
+        />
+      )}
 
       {/* Settings Modal */}
       <SettingsModal
         isOpen={settingsModal.isOpen}
         onClose={() => setSettingsModal((prev) => ({ ...prev, isOpen: false }))}
         apiOnline={apiOnline}
-        onRefreshHealth={checkHealth}
+        onRefreshHealth={() => {
+          checkHealth()
+          refreshChatStatus()
+        }}
         initialTab={settingsModal.initialTab}
         plugins={plugins}
         onRefreshPlugins={refreshPlugins}
+        chatStatus={chatStatus}
+        multiuserMode={multiuserMode}
       />
 
       {/* Case 1: Missing Column Rejection Warning Modal */}

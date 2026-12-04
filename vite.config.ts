@@ -8,6 +8,8 @@ export default defineConfig({
   plugins: [react()],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    __SAES_API_URL__: JSON.stringify(process.env.VITE_SAES_API_URL || ''),
+    __SAES_AI_URL__: JSON.stringify(process.env.VITE_SAES_AI_URL || ''),
   },
   resolve: {
     alias: {

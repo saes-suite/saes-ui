@@ -106,6 +106,7 @@ interface GuideViewProps {
   onTryExample: (csvContent: string, filename: string) => Promise<void>
   onTryParetoDemo?: () => Promise<void>
   onOpenChat: () => void
+  chatEnabled?: boolean
 }
 
 const COLUMN_DOT_COLORS: Record<SchemaColumnSpec['name'], string> = {
@@ -152,6 +153,7 @@ export const GuideView: React.FC<GuideViewProps> = ({
   onTryExample,
   onTryParetoDemo,
   onOpenChat,
+  chatEnabled = true,
 }) => {
   const [activeSection, setActiveSection] = useState<GuideSection>(initialSection)
   const [selectedColumn, setSelectedColumn] = useState<SchemaColumnSpec['name']>('algorithm')
@@ -391,26 +393,28 @@ export const GuideView: React.FC<GuideViewProps> = ({
           </div>
 
           {/* Sidebar Quick Help Card */}
-          <div className="hidden lg:block rounded-xl border border-border/80 bg-muted/25 p-4 space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-              <Sparkles className="w-3.5 h-3.5 text-primary" />
-              Need statistical advice?
+          {chatEnabled && (
+            <div className="hidden lg:block rounded-xl border border-border/80 bg-muted/25 p-4 space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                <Sparkles className="w-3.5 h-3.5 text-primary" />
+                Need statistical advice?
+              </div>
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                Ask the AI Consultant to explain p-values, check assumptions, or generate plots from
+                your active dataset.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onOpenChat}
+                className="w-full h-8 text-xs justify-between bg-background"
+              >
+                <span>Open Consultant</span>
+                <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
+              </Button>
             </div>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Ask the AI Consultant to explain p-values, check assumptions, or generate plots from
-              your active dataset.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onOpenChat}
-              className="w-full h-8 text-xs justify-between bg-background"
-            >
-              <span>Open Consultant</span>
-              <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
-            </Button>
-          </div>
+          )}
         </aside>
 
         {/* Right Content Area */}
@@ -1139,10 +1143,12 @@ export const GuideView: React.FC<GuideViewProps> = ({
                   </div>
                 </div>
 
-                <Button type="button" onClick={onOpenChat} className="gap-2 text-xs w-fit">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Open Statistical Consultant
-                </Button>
+                {chatEnabled && (
+                  <Button type="button" onClick={onOpenChat} className="gap-2 text-xs w-fit">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Open Statistical Consultant
+                  </Button>
+                )}
               </div>
             </div>
           )}

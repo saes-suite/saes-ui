@@ -707,10 +707,27 @@ export interface DataExplorationQueryParams {
   alpha?: number
 }
 
+export type ChatbotMode = 'local' | 'managed' | 'disabled'
+
+export interface ChatStatusResponse {
+  enabled: boolean
+  mode: ChatbotMode
+  allow_provider_config: boolean
+  multiuser_mode?: boolean
+  provider?: string | null
+  model?: string | null
+  reason?: string | null
+}
+
 export interface HealthResponse {
   status: string
   version: string
   service: string
+  multiuser_mode?: boolean
+  max_upload_mb?: number | null
+  max_datasets_per_session?: number | null
+  chatbot_enabled?: boolean
+  chatbot_mode?: ChatbotMode
 }
 
 export interface DatasetItem {
@@ -720,6 +737,8 @@ export interface DatasetItem {
   size_bytes: number
   row_count?: number
   modified_at?: number
+  readonly?: boolean
+  source?: 'user' | 'builtin'
 }
 
 export interface DatasetDetail {
@@ -729,6 +748,8 @@ export interface DatasetDetail {
   size_bytes: number
   row_count: number
   content: string
+  readonly?: boolean
+  source?: 'user' | 'builtin'
 }
 
 export type AIProvider = 'local' | 'openai' | 'anthropic' | 'gemini'
