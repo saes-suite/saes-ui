@@ -145,25 +145,25 @@ export const VisualizeWorkspace: React.FC<VisualizeWorkspaceProps> = ({
       {/* Top Workspace Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border/70">
         {/* Left: Breadcrumbs & Dataset identity */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={onBackToHub}
-            className="gap-1 text-xs -ml-2 text-muted-foreground hover:text-foreground"
+            className="gap-1 text-xs -ml-2 text-muted-foreground hover:text-foreground shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to Datasets
           </Button>
           <span className="text-muted-foreground/40">/</span>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base sm:text-lg font-bold text-foreground tracking-tight">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base sm:text-lg font-bold text-foreground tracking-tight truncate">
                 {filename}
               </h2>
               {summary && (
-                <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-mono font-medium">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-mono font-medium shrink-0">
                   {summary.rowCount.toLocaleString()} observations
                 </span>
               )}
@@ -222,14 +222,20 @@ export const VisualizeWorkspace: React.FC<VisualizeWorkspaceProps> = ({
         className="space-y-6"
       >
         <div className="border-b border-border/80 pb-2 flex flex-col md:flex-row md:items-center justify-between gap-2 overflow-x-auto">
-          <TabsList className="bg-muted p-1 border border-border/60 flex-wrap h-auto gap-1">
-            <TabsTrigger value="data" className="gap-2 text-xs font-semibold">
-              <Database className="w-3.5 h-3.5 text-emerald-600" />
+          <TabsList className="bg-muted p-1 border border-border/60 flex-nowrap sm:flex-wrap h-auto gap-1 w-max sm:w-auto">
+            <TabsTrigger
+              value="data"
+              className="gap-1.5 sm:gap-2 text-xs font-semibold whitespace-nowrap"
+            >
+              <Database className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               Data &amp; Assumptions
             </TabsTrigger>
 
-            <TabsTrigger value="stats" className="gap-2 text-xs font-semibold">
-              <BarChart2 className="w-3.5 h-3.5 text-indigo-600" />
+            <TabsTrigger
+              value="stats"
+              className="gap-1.5 sm:gap-2 text-xs font-semibold whitespace-nowrap"
+            >
+              <BarChart2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
               Statistical Workbench
               {analysis && (
                 <span className="px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-700 font-mono text-[10px]">
@@ -238,23 +244,35 @@ export const VisualizeWorkspace: React.FC<VisualizeWorkspaceProps> = ({
               )}
             </TabsTrigger>
 
-            <TabsTrigger value="charts" className="gap-2 text-xs font-semibold">
-              <PieChart className="w-3.5 h-3.5 text-sky-600" />
+            <TabsTrigger
+              value="charts"
+              className="gap-1.5 sm:gap-2 text-xs font-semibold whitespace-nowrap"
+            >
+              <PieChart className="w-3.5 h-3.5 text-sky-600 shrink-0" />
               Visualizations
             </TabsTrigger>
 
-            <TabsTrigger value="profiles" className="gap-2 text-xs font-semibold">
-              <TrendingUp className="w-3.5 h-3.5 text-violet-600" />
+            <TabsTrigger
+              value="profiles"
+              className="gap-1.5 sm:gap-2 text-xs font-semibold whitespace-nowrap"
+            >
+              <TrendingUp className="w-3.5 h-3.5 text-violet-600 shrink-0" />
               Benchmark Profiles
             </TabsTrigger>
 
-            <TabsTrigger value="power" className="gap-2 text-xs font-semibold">
-              <Activity className="w-3.5 h-3.5 text-amber-600" />
+            <TabsTrigger
+              value="power"
+              className="gap-1.5 sm:gap-2 text-xs font-semibold whitespace-nowrap"
+            >
+              <Activity className="w-3.5 h-3.5 text-amber-600 shrink-0" />
               Power &amp; Sample Size
             </TabsTrigger>
 
-            <TabsTrigger value="reproducibility" className="gap-2 text-xs font-semibold">
-              <Code className="w-3.5 h-3.5 text-blue-600" />
+            <TabsTrigger
+              value="reproducibility"
+              className="gap-1.5 sm:gap-2 text-xs font-semibold whitespace-nowrap"
+            >
+              <Code className="w-3.5 h-3.5 text-blue-600 shrink-0" />
               Code &amp; Reproducibility
             </TabsTrigger>
           </TabsList>

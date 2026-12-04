@@ -163,9 +163,9 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
       }}
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
-      className={`fixed bottom-4 right-4 z-50 flex flex-col bg-background/95 backdrop-blur-md border shadow-2xl rounded-2xl overflow-hidden transition-all duration-300 ${
+      className={`fixed inset-2 sm:inset-auto sm:bottom-4 sm:right-4 z-50 flex flex-col bg-background/95 backdrop-blur-md border shadow-2xl rounded-2xl overflow-hidden transition-all duration-300 ${
         isDragging ? 'border-primary ring-2 ring-primary/40' : 'border-border'
-      } ${isExpanded ? 'w-[95vw] sm:w-[680px] h-[85vh]' : 'w-[92vw] sm:w-[460px] h-[600px]'} ${
+      } ${isExpanded ? 'sm:w-[680px] sm:h-[85vh]' : 'sm:w-[460px] sm:h-[600px] sm:max-h-[calc(100dvh-2rem)]'} ${
         isOpen
           ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto'
           : 'opacity-0 translate-y-4 scale-95 pointer-events-none invisible'
