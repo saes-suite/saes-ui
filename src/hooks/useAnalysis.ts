@@ -380,6 +380,7 @@ export function useAnalysis() {
   const uploadAndLoadDataset = useCallback(
     async (fileOrContent: File | string, filename: string = 'benchmark.csv') => {
       const csvText = typeof fileOrContent === 'string' ? fileOrContent : await fileOrContent.text()
+      clearWorkspaceCache(filename)
 
       const records = parseCsvRecords(csvText)
       const summary = computeSummary(records, filename)
@@ -401,6 +402,7 @@ export function useAnalysis() {
         try {
           const item = await apiClient.uploadDataset(fileOrContent, filename)
           selectedFilename = item.filename
+          clearWorkspaceCache(item.filename)
           const backendVal = await apiClient.validateCsv(csvText, item.filename)
           validation = buildValidationReport(backendVal, csvText)
           await fetchDatasets()
@@ -432,6 +434,7 @@ export function useAnalysis() {
     async (filename: string) => {
       try {
         await apiClient.deleteDataset(filename)
+        clearWorkspaceCache(filename)
         if (state.selectedDatasetFilename === filename) {
           setState((prev) => ({
             ...prev,

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Added full in-memory workspace response caching in `workspaceCache.ts` for Data Exploration, Statistical Workbench tables, ranking/CD/Bayesian analyses, Post-Hoc Lab, Effect-Size Forest plots, Bayesian Correlated t-test, TOST equivalence tests, and Pareto workspace plots/summaries/coverage, with explicit cache bypass on manual Refresh buttons and automatic invalidation on dataset/study edits, uploads, or deletions.
+- Kept visited tabs mounted in `VisualizeWorkspace.tsx` (`Data & Assumptions`, `Statistical Workbench`, `Visualizations`, `Benchmark Profiles`, `Power & Sample Size`, and `Code & Reproducibility`) so switching tabs is instantaneous without re-fetching or losing local view state.
+- Fixed horizontal toolbar overflow in `PerformanceProfilesWorkspace.tsx` and `PowerAnalysisWorkspace.tsx` when metric names are long by enabling `flex-wrap`, constraining the Metric `SelectDropdown` width with truncation, and exposing the full selected label via `title` tooltip in `SelectDropdown.tsx`.
+- Replaced the remaining native `<select>` elements in the `Pairwise EAF Comparison` (`EAF Diff A vs B` and `KS-EAF Permutations`) toolbar of `ParetoWorkspace.tsx` with `SelectDropdown` for consistent spacing and chevron padding.
+
 ## [Released]
 
 ## [0.9.1] — 2026-12-05 (@rorro6787)

@@ -105,6 +105,7 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
         <button
           type="button"
           disabled={disabled}
+          title={selectedOption?.label}
           onClick={() => {
             if (!disabled) {
               setOpen((prev) => !prev)

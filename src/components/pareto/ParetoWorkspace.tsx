@@ -28,6 +28,17 @@ import {
 } from 'lucide-react'
 import { apiClient } from '../../api/client'
 import {
+  getCachedParetoCoverage,
+  getCachedParetoPlot,
+  getCachedParetoSummary,
+  getParetoCoverageCacheKey,
+  getParetoPlotCacheKey,
+  getParetoSummaryCacheKey,
+  setCachedParetoCoverage,
+  setCachedParetoPlot,
+  setCachedParetoSummary,
+} from '../../lib/workspaceCache'
+import {
   EAFDifferenceResult,
   ParetoBoldMode,
   ParetoCollectionSummary,
@@ -352,11 +363,24 @@ export const ParetoWorkspace: React.FC<ParetoWorkspaceProps> = ({
   // Fetch study summary and initialize first instance atomically
   useEffect(() => {
     if (!collectionName || !apiOnline) return
+    const summaryKey = getParetoSummaryCacheKey(collectionName)
+    const cachedSummary = getCachedParetoSummary(summaryKey)
+    if (cachedSummary) {
+      setErrorMsg(null)
+      setSummary(cachedSummary)
+      setTargetDatasetName(`${cachedSummary.name}_indicators.csv`)
+      const firstInst = cachedSummary.instances[0]
+      if (firstInst && cachedSummary.instance_details[firstInst]) {
+        applyInstanceContext(cachedSummary.instance_details[firstInst])
+      }
+      return
+    }
     let cancelled = false
     const load = async () => {
       setErrorMsg(null)
       try {
         const s = await apiClient.getParetoCollectionSummary(collectionName)
+        setCachedParetoSummary(summaryKey, s)
         if (cancelled) return
         setSummary(s)
         setTargetDatasetName(`${s.name}_indicators.csv`)
@@ -396,34 +420,45 @@ export const ParetoWorkspace: React.FC<ParetoWorkspaceProps> = ({
     const validAlgorithms = selectedAlgorithms.filter((a) => instanceMeta.algorithms.includes(a))
     if (validAlgorithms.length === 0 && !effectiveShowReference) return
 
+    const plotParams = {
+      instance: instanceMeta.instance,
+      mode: frontMode,
+      algorithms: validAlgorithms,
+      show_reference: effectiveShowReference,
+      filter_dominated: filterDominated,
+      run_opacity: runOpacity,
+      show_extreme_bounds: showExtremeBounds,
+      show_accumulated: showAccumulated,
+      palette,
+      paper_format: presetId === 'custom' ? 'golden' : presetId,
+      title: resolvedCustomTitle,
+      title_mode: resolvedTitleMode,
+      legend_placement: legendPlacement,
+      font_size: fontScale,
+      font_family: fontFamily,
+      label_mode: labelMode,
+      bold_mode: boldMode,
+      show_grid: showGrid,
+      dark_theme: !useLightCanvas,
+      width_px: debouncedWidth,
+      height_px: debouncedHeight,
+    }
+    const plotKey = getParetoPlotCacheKey(collectionName, plotParams)
+    const cachedPlot = getCachedParetoPlot(plotKey)
+    if (cachedPlot) {
+      setErrorMsg(null)
+      setFrontPlotData((cachedPlot.plotly_figure.data ?? []) as unknown as Data[])
+      setFrontPlotLayout((cachedPlot.plotly_figure.layout ?? {}) as unknown as Partial<Layout>)
+      return
+    }
+
     let cancelled = false
     const run = async () => {
       setIsLoadingFrontPlot(true)
       setErrorMsg(null)
       try {
-        const res = await apiClient.generateParetoPlot(collectionName, {
-          instance: instanceMeta.instance,
-          mode: frontMode,
-          algorithms: validAlgorithms,
-          show_reference: effectiveShowReference,
-          filter_dominated: filterDominated,
-          run_opacity: runOpacity,
-          show_extreme_bounds: showExtremeBounds,
-          show_accumulated: showAccumulated,
-          palette,
-          paper_format: presetId === 'custom' ? 'golden' : presetId,
-          title: resolvedCustomTitle,
-          title_mode: resolvedTitleMode,
-          legend_placement: legendPlacement,
-          font_size: fontScale,
-          font_family: fontFamily,
-          label_mode: labelMode,
-          bold_mode: boldMode,
-          show_grid: showGrid,
-          dark_theme: !useLightCanvas,
-          width_px: debouncedWidth,
-          height_px: debouncedHeight,
-        })
+        const res = await apiClient.generateParetoPlot(collectionName, plotParams)
+        setCachedParetoPlot(plotKey, res)
         if (cancelled) return
         setFrontPlotData((res.plotly_figure.data ?? []) as unknown as Data[])
         setFrontPlotLayout((res.plotly_figure.layout ?? {}) as unknown as Partial<Layout>)
@@ -485,34 +520,46 @@ export const ParetoWorkspace: React.FC<ParetoWorkspaceProps> = ({
       return
     }
 
+    const diffParams = {
+      instance: instanceMeta.instance,
+      mode: 'eaf-diff' as const,
+      algorithms: [algoA, algoB],
+      algo_a: algoA,
+      algo_b: algoB,
+      show_reference: effectiveShowReference,
+      filter_dominated: filterDominated,
+      n_permutations: nPermutations,
+      palette,
+      paper_format: presetId === 'custom' ? 'double-col' : presetId,
+      title: resolvedCustomTitle,
+      title_mode: resolvedTitleMode,
+      legend_placement: legendPlacement,
+      font_size: fontScale,
+      font_family: fontFamily,
+      label_mode: labelMode,
+      bold_mode: boldMode,
+      show_grid: showGrid,
+      dark_theme: !useLightCanvas,
+      width_px: debouncedDiffWidth,
+      height_px: debouncedDiffHeight,
+    }
+    const diffKey = getParetoPlotCacheKey(collectionName, diffParams)
+    const cachedDiff = getCachedParetoPlot(diffKey)
+    if (cachedDiff) {
+      setErrorMsg(null)
+      setDiffPlotData((cachedDiff.plotly_figure.data ?? []) as unknown as Data[])
+      setDiffPlotLayout((cachedDiff.plotly_figure.layout ?? {}) as unknown as Partial<Layout>)
+      setEafDiff(cachedDiff.eaf_difference ?? null)
+      return
+    }
+
     let cancelled = false
     const run = async () => {
       setIsLoadingDiffPlot(true)
       setErrorMsg(null)
       try {
-        const res = await apiClient.generateParetoPlot(collectionName, {
-          instance: instanceMeta.instance,
-          mode: 'eaf-diff',
-          algorithms: [algoA, algoB],
-          algo_a: algoA,
-          algo_b: algoB,
-          show_reference: effectiveShowReference,
-          filter_dominated: filterDominated,
-          n_permutations: nPermutations,
-          palette,
-          paper_format: presetId === 'custom' ? 'double-col' : presetId,
-          title: resolvedCustomTitle,
-          title_mode: resolvedTitleMode,
-          legend_placement: legendPlacement,
-          font_size: fontScale,
-          font_family: fontFamily,
-          label_mode: labelMode,
-          bold_mode: boldMode,
-          show_grid: showGrid,
-          dark_theme: !useLightCanvas,
-          width_px: debouncedDiffWidth,
-          height_px: debouncedDiffHeight,
-        })
+        const res = await apiClient.generateParetoPlot(collectionName, diffParams)
+        setCachedParetoPlot(diffKey, res)
         if (cancelled) return
         setDiffPlotData((res.plotly_figure.data ?? []) as unknown as Data[])
         setDiffPlotLayout((res.plotly_figure.layout ?? {}) as unknown as Partial<Layout>)
@@ -561,6 +608,18 @@ export const ParetoWorkspace: React.FC<ParetoWorkspaceProps> = ({
     const targetAlgs = validAlgorithms.length > 0 ? validAlgorithms : instanceMeta.algorithms
     if (targetAlgs.length === 0) return
 
+    const covKey = getParetoCoverageCacheKey(
+      collectionName,
+      instanceMeta.instance,
+      targetAlgs,
+      filterDominated
+    )
+    const cachedCov = getCachedParetoCoverage(covKey)
+    if (cachedCov) {
+      setCoverageData(cachedCov)
+      return
+    }
+
     let cancelled = false
     const run = async () => {
       try {
@@ -570,6 +629,7 @@ export const ParetoWorkspace: React.FC<ParetoWorkspaceProps> = ({
           targetAlgs,
           filterDominated
         )
+        setCachedParetoCoverage(covKey, cov)
         if (!cancelled) setCoverageData(cov)
       } catch {
         if (!cancelled) setCoverageData(null)
@@ -1296,41 +1356,27 @@ export const ParetoWorkspace: React.FC<ParetoWorkspaceProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="font-semibold text-foreground">Pairwise EAF Comparison:</span>
-                <select
+                <SelectDropdown
                   value={algoA}
-                  onChange={(e) => setAlgoA(e.target.value)}
-                  className="h-8 rounded-md border border-input bg-background px-2.5 text-xs font-medium"
-                >
-                  {instanceMeta.algorithms.map((a) => (
-                    <option key={a} value={a}>
-                      {a}
-                    </option>
-                  ))}
-                </select>
+                  options={instanceMeta.algorithms.map((a) => ({ value: a, label: a }))}
+                  onChange={setAlgoA}
+                  triggerClassName="h-8 text-xs font-medium"
+                />
                 <span className="text-muted-foreground font-mono">vs</span>
-                <select
+                <SelectDropdown
                   value={algoB}
-                  onChange={(e) => setAlgoB(e.target.value)}
-                  className="h-8 rounded-md border border-input bg-background px-2.5 text-xs font-medium"
-                >
-                  {instanceMeta.algorithms.map((a) => (
-                    <option key={a} value={a}>
-                      {a}
-                    </option>
-                  ))}
-                </select>
-                <span className="text-muted-foreground ml-2">KS-EAF Permutations:</span>
-                <select
+                  options={instanceMeta.algorithms.map((a) => ({ value: a, label: a }))}
+                  onChange={setAlgoB}
+                  triggerClassName="h-8 text-xs font-medium"
+                />
+                <SelectDropdown
+                  label="KS-EAF Permutations:"
                   value={nPermutations}
-                  onChange={(e) => setNPermutations(Number(e.target.value))}
-                  className="h-8 rounded-md border border-input bg-background px-2.5 text-xs font-mono"
-                >
-                  {[100, 300, 500, 1000].map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
+                  options={[100, 300, 500, 1000].map((v) => ({ value: v, label: String(v) }))}
+                  onChange={(val) => setNPermutations(Number(val))}
+                  className="ml-2"
+                  triggerClassName="h-8 text-xs font-mono"
+                />
                 {instanceMeta.has_reference_front && (
                   <label className="inline-flex items-center gap-1.5 cursor-pointer select-none ml-2 text-foreground">
                     <input

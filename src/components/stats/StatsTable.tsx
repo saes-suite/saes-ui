@@ -22,6 +22,21 @@ import {
   TableType,
 } from '../../api/types'
 import { apiClient } from '../../api/client'
+import {
+  getCachedExploration,
+  getCachedPostHoc,
+  getCachedRanking,
+  getCachedStatsTable,
+  getDatasetCacheId,
+  getExplorationCacheKey,
+  getPostHocCacheKey,
+  getRankingCacheKey,
+  getStatsTableCacheKey,
+  setCachedExploration,
+  setCachedPostHoc,
+  setCachedRanking,
+  setCachedStatsTable,
+} from '../../lib/workspaceCache'
 import { exportToCsv } from '../../lib/exportUtils'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table'
 import { Button } from '../ui/button'
@@ -556,12 +571,20 @@ export const StatsTable: React.FC<StatsTableProps> = ({
   // Ensure backend dataset diagnostics are available even when jumping straight to Statistical Workbench
   useEffect(() => {
     if (sharedExploration || !apiOnline || (!selectedDatasetFilename && !rawCsv)) return
+    const datasetId = getDatasetCacheId(selectedDatasetFilename, rawCsv)
+    const cacheKey = getExplorationCacheKey(datasetId, { alpha })
+    const cached = getCachedExploration(cacheKey)
+    if (cached) {
+      setLocalExploration(cached)
+      return
+    }
     let cancelled = false
     const loadDiag = async () => {
       try {
         const res = selectedDatasetFilename
           ? await apiClient.exploreDatasetFromPath(selectedDatasetFilename, { alpha })
           : await apiClient.exploreDatasetFromCsv(rawCsv || '', { alpha })
+        setCachedExploration(cacheKey, res)
         if (!cancelled) setLocalExploration(res)
       } catch {
         // Non-blocking diagnostic enrichment
@@ -615,24 +638,40 @@ export const StatsTable: React.FC<StatsTableProps> = ({
     pairedDesign,
   ])
 
-  const fetchTable = useCallback(async () => {
-    if (!apiOnline || (!selectedDatasetFilename && !rawCsv)) return
-    setIsLoading(true)
-    setErrorMsg(null)
-    try {
+  const fetchTable = useCallback(
+    async (forceRefresh = false) => {
+      if (!apiOnline || (!selectedDatasetFilename && !rawCsv)) return
       const params = buildQueryParams()
-      const res = selectedDatasetFilename
-        ? await apiClient.generateTableFromPath(selectedDatasetFilename, params)
-        : await apiClient.generateTableFromCsv(rawCsv || '', params)
-      setTableData(res)
-    } catch (err: unknown) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Failed to generate statistical benchmark table.'
-      )
-    } finally {
-      setIsLoading(false)
-    }
-  }, [apiOnline, selectedDatasetFilename, rawCsv, buildQueryParams])
+      const datasetId = getDatasetCacheId(selectedDatasetFilename, rawCsv)
+      const cacheKey = getStatsTableCacheKey(datasetId, params)
+
+      if (!forceRefresh) {
+        const cached = getCachedStatsTable(cacheKey)
+        if (cached) {
+          setErrorMsg(null)
+          setTableData(cached)
+          return
+        }
+      }
+
+      setIsLoading(true)
+      setErrorMsg(null)
+      try {
+        const res = selectedDatasetFilename
+          ? await apiClient.generateTableFromPath(selectedDatasetFilename, params)
+          : await apiClient.generateTableFromCsv(rawCsv || '', params)
+        setCachedStatsTable(cacheKey, res)
+        setTableData(res)
+      } catch (err: unknown) {
+        setErrorMsg(
+          err instanceof Error ? err.message : 'Failed to generate statistical benchmark table.'
+        )
+      } finally {
+        setIsLoading(false)
+      }
+    },
+    [apiOnline, selectedDatasetFilename, rawCsv, buildQueryParams]
+  )
 
   useEffect(() => {
     fetchTable()
@@ -648,6 +687,21 @@ export const StatsTable: React.FC<StatsTableProps> = ({
     ) {
       return
     }
+    const scope: 'all-instances' | 'single-instance' =
+      availableInstances.length > 1 ? 'all-instances' : 'single-instance'
+    const datasetId = getDatasetCacheId(selectedDatasetFilename, rawCsv)
+    const cacheKey = getRankingCacheKey(datasetId, {
+      metric: activeMetric,
+      alpha,
+      scope,
+      instance: availableInstances[0],
+    })
+    const cached = getCachedRanking(cacheKey)
+    if (cached) {
+      setRankingBundle(cached)
+      return
+    }
+
     let cancelled = false
     const loadRankingBundle = async () => {
       try {
@@ -656,16 +710,17 @@ export const StatsTable: React.FC<StatsTableProps> = ({
               selectedDatasetFilename,
               activeMetric,
               alpha,
-              availableInstances.length > 1 ? 'all-instances' : 'single-instance',
+              scope,
               availableInstances[0]
             )
           : await apiClient.getRankingFromCsv(
               rawCsv || '',
               activeMetric,
               alpha,
-              availableInstances.length > 1 ? 'all-instances' : 'single-instance',
+              scope,
               availableInstances[0]
             )
+        setCachedRanking(cacheKey, res)
         if (!cancelled) setRankingBundle(res)
       } catch {
         if (!cancelled) setRankingBundle(null)
@@ -686,23 +741,21 @@ export const StatsTable: React.FC<StatsTableProps> = ({
   ])
 
   // Fetch cell-level Post-Hoc Lab results (Tukey HSD, Games-Howell, Dunnett, Dunn, Conover-Iman)
-  const fetchPosthoc = useCallback(async () => {
-    if (
-      viewMode !== 'posthoc_lab' ||
-      !apiOnline ||
-      !activeMetric ||
-      (!selectedDatasetFilename && !rawCsv)
-    ) {
-      return
-    }
-    if (contextDiag?.can_run_cell_tests === false) {
-      setPosthocResult(null)
-      setPosthocError(null)
-      return
-    }
-    setIsLoadingPosthoc(true)
-    setPosthocError(null)
-    try {
+  const fetchPosthoc = useCallback(
+    async (forceRefresh = false) => {
+      if (
+        viewMode !== 'posthoc_lab' ||
+        !apiOnline ||
+        !activeMetric ||
+        (!selectedDatasetFilename && !rawCsv)
+      ) {
+        return
+      }
+      if (contextDiag?.can_run_cell_tests === false) {
+        setPosthocResult(null)
+        setPosthocError(null)
+        return
+      }
       const safeAdjust =
         posthocAdjust === 'shaffer' || posthocAdjust === 'bergmann_hommel' ? 'holm' : posthocAdjust
       const params = {
@@ -713,32 +766,50 @@ export const StatsTable: React.FC<StatsTableProps> = ({
         p_adjust: safeAdjust,
         alpha,
       }
-      const res = selectedDatasetFilename
-        ? await apiClient.getPostHocFromPath(selectedDatasetFilename, params)
-        : await apiClient.getPostHocFromCsv(rawCsv || '', params)
-      setPosthocResult(res)
-    } catch (err: unknown) {
-      const detail =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-        (err instanceof Error ? err.message : 'Failed to compute post-hoc comparisons.')
-      setPosthocError(detail)
-      setPosthocResult(null)
-    } finally {
-      setIsLoadingPosthoc(false)
-    }
-  }, [
-    viewMode,
-    apiOnline,
-    activeMetric,
-    activePosthocInstance,
-    activePosthocControl,
-    posthocMethod,
-    posthocAdjust,
-    alpha,
-    selectedDatasetFilename,
-    rawCsv,
-    contextDiag?.can_run_cell_tests,
-  ])
+      const datasetId = getDatasetCacheId(selectedDatasetFilename, rawCsv)
+      const cacheKey = getPostHocCacheKey(datasetId, params)
+
+      if (!forceRefresh) {
+        const cached = getCachedPostHoc(cacheKey)
+        if (cached) {
+          setPosthocError(null)
+          setPosthocResult(cached)
+          return
+        }
+      }
+
+      setIsLoadingPosthoc(true)
+      setPosthocError(null)
+      try {
+        const res = selectedDatasetFilename
+          ? await apiClient.getPostHocFromPath(selectedDatasetFilename, params)
+          : await apiClient.getPostHocFromCsv(rawCsv || '', params)
+        setCachedPostHoc(cacheKey, res)
+        setPosthocResult(res)
+      } catch (err: unknown) {
+        const detail =
+          (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+          (err instanceof Error ? err.message : 'Failed to compute post-hoc comparisons.')
+        setPosthocError(detail)
+        setPosthocResult(null)
+      } finally {
+        setIsLoadingPosthoc(false)
+      }
+    },
+    [
+      viewMode,
+      apiOnline,
+      activeMetric,
+      activePosthocInstance,
+      activePosthocControl,
+      posthocMethod,
+      posthocAdjust,
+      alpha,
+      selectedDatasetFilename,
+      rawCsv,
+      contextDiag?.can_run_cell_tests,
+    ]
+  )
 
   useEffect(() => {
     fetchPosthoc()
@@ -1026,7 +1097,7 @@ export const StatsTable: React.FC<StatsTableProps> = ({
               type="button"
               variant="ghost"
               size="icon"
-              onClick={fetchTable}
+              onClick={() => fetchTable(true)}
               disabled={isLoading}
               className="h-9 w-9 text-muted-foreground hover:text-foreground cursor-pointer"
               title="Recompute statistical table"
@@ -2471,7 +2542,7 @@ export const StatsTable: React.FC<StatsTableProps> = ({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={fetchPosthoc}
+                  onClick={() => fetchPosthoc(true)}
                   disabled={isLoadingPosthoc || contextDiag?.can_run_cell_tests === false}
                   className="h-9 w-full gap-1.5 text-xs"
                 >
