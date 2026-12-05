@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import {
   AlertTriangle,
-  BookOpen,
   CheckCircle2,
   Database,
   Eye,
@@ -43,7 +42,6 @@ interface ParetoHubProps {
   onLoadDemo: () => Promise<void>
   onLoadBundled?: (bundledName: string) => Promise<void>
   onStudyCreated: (summary: ParetoCollectionSummary) => Promise<void>
-  onOpenGuide?: () => void
 }
 
 export const ParetoHub: React.FC<ParetoHubProps> = ({
@@ -59,7 +57,6 @@ export const ParetoHub: React.FC<ParetoHubProps> = ({
   onLoadDemo,
   onLoadBundled,
   onStudyCreated,
-  onOpenGuide,
 }) => {
   const [searchQuery, setSearchQuery] = useState('')
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
@@ -101,18 +98,6 @@ export const ParetoHub: React.FC<ParetoHubProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {onOpenGuide && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onOpenGuide}
-              className="gap-1.5 text-xs h-9 bg-card hover:bg-muted/60"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-primary" />
-              Formats &amp; Guide
-            </Button>
-          )}
           <Button
             type="button"
             variant="outline"
