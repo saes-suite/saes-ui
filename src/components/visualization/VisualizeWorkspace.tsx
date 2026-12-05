@@ -77,6 +77,16 @@ export const VisualizeWorkspace: React.FC<VisualizeWorkspaceProps> = ({
     setInternalTab(tab)
     onTabChange?.(tab)
   }
+  const [visitedTabs, setVisitedTabs] = useState<Set<WorkspaceTab>>(() => new Set([activeTab]))
+
+  useEffect(() => {
+    setVisitedTabs((prev) => {
+      if (prev.has(activeTab)) return prev
+      const next = new Set(prev)
+      next.add(activeTab)
+      return next
+    })
+  }, [activeTab])
 
   const [workbenchTestType, setWorkbenchTestType] = useState<StatisticalTestType | undefined>(
     initialTestType
@@ -93,6 +103,10 @@ export const VisualizeWorkspace: React.FC<VisualizeWorkspaceProps> = ({
     'planning' | 'curves' | 'audit' | 'sensitivity_tost' | undefined
   >(undefined)
   const [sharedExploration, setSharedExploration] = useState<DataExplorationResponse | null>(null)
+
+  useEffect(() => {
+    setSharedExploration(null)
+  }, [selectedDatasetFilename, filename, alpha])
 
   useEffect(() => {
     if (initialTestType !== undefined) setWorkbenchTestType(initialTestType)
@@ -283,7 +297,11 @@ export const VisualizeWorkspace: React.FC<VisualizeWorkspaceProps> = ({
         </div>
 
         {/* STEP 1: DATA EXPLORATION & STATISTICAL ASSUMPTIONS */}
-        <TabsContent value="data" className="space-y-5 focus-visible:outline-none">
+        <TabsContent
+          value="data"
+          forceMount={visitedTabs.has('data') ? true : undefined}
+          className={`space-y-5 focus-visible:outline-none ${activeTab === 'data' ? '' : 'hidden'}`}
+        >
           <DataTable
             data={records}
             alpha={alpha}
@@ -296,7 +314,11 @@ export const VisualizeWorkspace: React.FC<VisualizeWorkspaceProps> = ({
         </TabsContent>
 
         {/* STEP 2: STATISTICAL WORKBENCH & HYPOTHESIS TESTING */}
-        <TabsContent value="stats" className="space-y-5 focus-visible:outline-none">
+        <TabsContent
+          value="stats"
+          forceMount={visitedTabs.has('stats') ? true : undefined}
+          className={`space-y-5 focus-visible:outline-none ${activeTab === 'stats' ? '' : 'hidden'}`}
+        >
           <StatsTable
             results={analysis?.results}
             records={records}
@@ -313,7 +335,11 @@ export const VisualizeWorkspace: React.FC<VisualizeWorkspaceProps> = ({
         </TabsContent>
 
         {/* STEP 3: INTERACTIVE CHARTS & VISUALIZATIONS */}
-        <TabsContent value="charts" className="space-y-5 focus-visible:outline-none">
+        <TabsContent
+          value="charts"
+          forceMount={visitedTabs.has('charts') ? true : undefined}
+          className={`space-y-5 focus-visible:outline-none ${activeTab === 'charts' ? '' : 'hidden'}`}
+        >
           <ChartWorkbench
             records={records}
             alpha={alpha}
@@ -329,7 +355,7 @@ export const VisualizeWorkspace: React.FC<VisualizeWorkspaceProps> = ({
         {/* STEP 4: DOLAN-MORE PERFORMANCE PROFILES & META-BENCHMARK */}
         <TabsContent
           value="profiles"
-          forceMount
+          forceMount={visitedTabs.has('profiles') ? true : undefined}
           className={`space-y-5 focus-visible:outline-none ${activeTab === 'profiles' ? '' : 'hidden'}`}
         >
           <PerformanceProfilesWorkspace
@@ -344,7 +370,7 @@ export const VisualizeWorkspace: React.FC<VisualizeWorkspaceProps> = ({
         {/* STEP 5: EXPERIMENTAL DESIGN & STATISTICAL POWER */}
         <TabsContent
           value="power"
-          forceMount
+          forceMount={visitedTabs.has('power') ? true : undefined}
           className={`space-y-5 focus-visible:outline-none ${activeTab === 'power' ? '' : 'hidden'}`}
         >
           <PowerAnalysisWorkspace
@@ -362,7 +388,7 @@ export const VisualizeWorkspace: React.FC<VisualizeWorkspaceProps> = ({
         {/* STEP 6: REPRODUCIBILITY & FAIR SCRIPTING */}
         <TabsContent
           value="reproducibility"
-          forceMount
+          forceMount={visitedTabs.has('reproducibility') ? true : undefined}
           className={`space-y-5 focus-visible:outline-none ${activeTab === 'reproducibility' ? '' : 'hidden'}`}
         >
           <ReproducibilityWorkspace

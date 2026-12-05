@@ -33,6 +33,7 @@ import {
   analyzeRowByRow,
   DatasetStructureResult,
 } from './lib/datasetInspection'
+import { clearParetoCache } from './lib/workspaceCache'
 
 type AppView =
   'hub' | 'fix-issues' | 'editor' | 'visualize' | 'guide' | 'pareto-hub' | 'pareto-visualize'
@@ -150,6 +151,7 @@ export function App() {
     setIsCreatingParetoDemo(true)
     try {
       const created = await apiClient.createDemoParetoCollection('demo_moo_suite', 12, 42)
+      clearParetoCache(created.name)
       await fetchParetoCollections()
       setSelectedParetoName(created.name)
       setView('pareto-visualize')
@@ -162,6 +164,7 @@ export function App() {
     setLoadingBundledPareto(bundledName)
     try {
       const created = await apiClient.loadBundledParetoCollection(bundledName)
+      clearParetoCache(created.name)
       await fetchParetoCollections()
       setSelectedParetoName(created.name)
       setView('pareto-visualize')
@@ -171,6 +174,7 @@ export function App() {
   }
 
   const handleParetoStudyCreated = async (created: ParetoCollectionSummary) => {
+    clearParetoCache(created.name)
     await fetchParetoCollections()
     setSelectedParetoName(created.name)
     setView('pareto-visualize')
@@ -178,6 +182,7 @@ export function App() {
 
   const handleDeleteParetoCollection = async (name: string) => {
     await apiClient.deleteParetoCollection(name)
+    clearParetoCache(name)
     if (selectedParetoName === name) {
       setSelectedParetoName(null)
     }

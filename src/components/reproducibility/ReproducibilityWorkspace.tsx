@@ -2,8 +2,9 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { BenchmarkRecord, ReproducibilityResponse } from '../../api/types'
 import { apiClient } from '../../api/client'
 import {
-  getReproducibilityCacheKey,
   getCachedReproducibility,
+  getDatasetCacheId,
+  getReproducibilityCacheKey,
   setCachedReproducibility,
 } from '../../lib/workspaceCache'
 import { Button } from '../ui/button'
@@ -56,7 +57,7 @@ export const ReproducibilityWorkspace: React.FC<ReproducibilityWorkspaceProps> =
 
   const targetMetric = selectedMetric || availableMetrics[0] || 'HV'
 
-  const datasetId = selectedDatasetFilename || (rawCsv ? `csv-${rawCsv.length}` : 'default')
+  const datasetId = getDatasetCacheId(selectedDatasetFilename, rawCsv)
   const cacheKey = useMemo(
     () => getReproducibilityCacheKey(datasetId, targetMetric, alpha),
     [datasetId, targetMetric, alpha]

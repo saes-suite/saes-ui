@@ -9,7 +9,15 @@ import {
   TOSTResult,
 } from '../../api/types'
 import { apiClient } from '../../api/client'
-import { getPowerCacheKey, getCachedPower, setCachedPower } from '../../lib/workspaceCache'
+import {
+  getCachedPower,
+  getCachedTost,
+  getDatasetCacheId,
+  getPowerCacheKey,
+  getTostCacheKey,
+  setCachedPower,
+  setCachedTost,
+} from '../../lib/workspaceCache'
 import { PlotlyChart } from '../charts/PlotlyChart'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
@@ -126,7 +134,7 @@ export const PowerAnalysisWorkspace: React.FC<PowerAnalysisWorkspaceProps> = ({
     return firstCell.length || 30
   }, [records])
 
-  const datasetId = selectedDatasetFilename || (rawCsv ? `csv-${rawCsv.length}` : 'default')
+  const datasetId = getDatasetCacheId(selectedDatasetFilename, rawCsv)
   const cacheKey = useMemo(
     () =>
       getPowerCacheKey(datasetId, targetMetric, alpha, targetPower, targetEffectSize, pairedDesign),
@@ -196,20 +204,18 @@ export const PowerAnalysisWorkspace: React.FC<PowerAnalysisWorkspaceProps> = ({
     ]
   )
 
-  const runTost = useCallback(async () => {
-    if (
-      activeSubTab !== 'sensitivity_tost' ||
-      !apiOnline ||
-      !activeTostAlgoA ||
-      !activeTostAlgoB ||
-      activeTostAlgoA === activeTostAlgoB ||
-      (!selectedDatasetFilename && !rawCsv)
-    ) {
-      return
-    }
-    setIsLoadingTost(true)
-    setTostError(null)
-    try {
+  const runTost = useCallback(
+    async (forceRefresh = false) => {
+      if (
+        activeSubTab !== 'sensitivity_tost' ||
+        !apiOnline ||
+        !activeTostAlgoA ||
+        !activeTostAlgoB ||
+        activeTostAlgoA === activeTostAlgoB ||
+        (!selectedDatasetFilename && !rawCsv)
+      ) {
+        return
+      }
       const bound = Math.max(1e-9, Math.abs(tostEqBound))
       const params = {
         metric: targetMetric,
@@ -223,33 +229,51 @@ export const PowerAnalysisWorkspace: React.FC<PowerAnalysisWorkspaceProps> = ({
         paired: tostMode === 'paired',
         equal_var: tostMode === 'student',
       }
-      const res = selectedDatasetFilename
-        ? await apiClient.getTostFromPath(selectedDatasetFilename, params)
-        : await apiClient.getTostFromCsv(rawCsv || '', params)
-      setTostResult(res)
-    } catch (err: unknown) {
-      const detail =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-        (err instanceof Error ? err.message : 'Failed to compute TOST equivalence test.')
-      setTostError(detail)
-      setTostResult(null)
-    } finally {
-      setIsLoadingTost(false)
-    }
-  }, [
-    activeSubTab,
-    apiOnline,
-    activeTostAlgoA,
-    activeTostAlgoB,
-    tostEqBound,
-    targetMetric,
-    tostScope,
-    activeTostInstance,
-    alpha,
-    tostMode,
-    selectedDatasetFilename,
-    rawCsv,
-  ])
+      const tostKey = getTostCacheKey(datasetId, params)
+
+      if (!forceRefresh) {
+        const cached = getCachedTost(tostKey)
+        if (cached) {
+          setTostError(null)
+          setTostResult(cached)
+          return
+        }
+      }
+
+      setIsLoadingTost(true)
+      setTostError(null)
+      try {
+        const res = selectedDatasetFilename
+          ? await apiClient.getTostFromPath(selectedDatasetFilename, params)
+          : await apiClient.getTostFromCsv(rawCsv || '', params)
+        setCachedTost(tostKey, res)
+        setTostResult(res)
+      } catch (err: unknown) {
+        const detail =
+          (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+          (err instanceof Error ? err.message : 'Failed to compute TOST equivalence test.')
+        setTostError(detail)
+        setTostResult(null)
+      } finally {
+        setIsLoadingTost(false)
+      }
+    },
+    [
+      activeSubTab,
+      apiOnline,
+      activeTostAlgoA,
+      activeTostAlgoB,
+      tostEqBound,
+      targetMetric,
+      tostScope,
+      activeTostInstance,
+      alpha,
+      tostMode,
+      datasetId,
+      selectedDatasetFilename,
+      rawCsv,
+    ]
+  )
 
   useEffect(() => {
     runTost()
@@ -478,7 +502,7 @@ export const PowerAnalysisWorkspace: React.FC<PowerAnalysisWorkspaceProps> = ({
       {/* 1. Header & Navigation Controls */}
       <div className="rounded-2xl border border-border/80 bg-card shadow-xs p-5 space-y-4">
         {/* Top View Subtabs + Actions Row */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-border/60">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border/60">
           <div className="inline-flex items-center p-1 rounded-xl bg-muted/60 border border-border/60 gap-1 overflow-x-auto max-w-full shrink-0">
             <button
               type="button"
@@ -537,8 +561,8 @@ export const PowerAnalysisWorkspace: React.FC<PowerAnalysisWorkspaceProps> = ({
             </button>
           </div>
 
-          {/* Controls at the same height as the left buttons */}
-          <div className="flex items-center justify-end gap-2 ml-auto shrink-0">
+          {/* Controls */}
+          <div className="flex flex-wrap items-center justify-start gap-2 max-w-full min-w-0">
             {/* Metric Selector */}
             {availableMetrics.length > 1 && (
               <SelectDropdown
@@ -546,7 +570,7 @@ export const PowerAnalysisWorkspace: React.FC<PowerAnalysisWorkspaceProps> = ({
                 value={targetMetric}
                 options={availableMetrics.map((m) => ({ value: m, label: m }))}
                 onChange={setSelectedMetric}
-                triggerClassName="h-8 font-mono font-medium"
+                triggerClassName="h-8 font-mono font-medium max-w-[180px] sm:max-w-[220px]"
               />
             )}
 
@@ -556,7 +580,7 @@ export const PowerAnalysisWorkspace: React.FC<PowerAnalysisWorkspaceProps> = ({
               variant={pairedDesign ? 'secondary' : 'outline'}
               size="sm"
               onClick={() => setPairedDesign((p) => !p)}
-              className="h-8 gap-1.5 text-xs rounded-lg"
+              className="h-8 gap-1.5 text-xs rounded-lg whitespace-nowrap shrink-0"
               title="Default is Independent Runs. Enable Paired only when run_id indices represent matched CV folds or Common Random Numbers (CRN)."
             >
               <Link2 className="w-3.5 h-3.5" />
@@ -990,7 +1014,7 @@ export const PowerAnalysisWorkspace: React.FC<PowerAnalysisWorkspaceProps> = ({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={runTost}
+                    onClick={() => runTost(true)}
                     disabled={isLoadingTost}
                     className="h-8 gap-1.5 text-xs"
                   >

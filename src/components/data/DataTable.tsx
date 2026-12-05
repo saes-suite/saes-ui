@@ -18,6 +18,12 @@ import {
   TableType,
 } from '../../api/types'
 import { apiClient } from '../../api/client'
+import {
+  getCachedExploration,
+  getDatasetCacheId,
+  getExplorationCacheKey,
+  setCachedExploration,
+} from '../../lib/workspaceCache'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
@@ -120,37 +126,53 @@ export const DataTable: React.FC<DataTableProps> = ({
   const [globalFilter, setGlobalFilter] = useState('')
   const [pageSize, setPageSize] = useState(15)
 
-  const fetchExploration = useCallback(async () => {
-    if (!apiOnline || (!selectedDatasetFilename && !rawCsv) || data.length === 0) return
-    setIsLoadingExplore(true)
-    try {
+  const fetchExploration = useCallback(
+    async (forceRefresh = false) => {
+      if (!apiOnline || (!selectedDatasetFilename && !rawCsv) || data.length === 0) return
       const params = {
         metrics: selectedMetrics.length > 0 ? selectedMetrics : undefined,
         algorithms: selectedAlgorithms.length > 0 ? selectedAlgorithms : undefined,
         instances: selectedInstances.length > 0 ? selectedInstances : undefined,
         alpha,
       }
-      const res = selectedDatasetFilename
-        ? await apiClient.exploreDatasetFromPath(selectedDatasetFilename, params)
-        : await apiClient.exploreDatasetFromCsv(rawCsv || '', params)
-      setExploration(res)
-      onExplorationLoaded?.(res)
-    } catch {
-      // Keep local fallback table functional even if exploration call fails
-    } finally {
-      setIsLoadingExplore(false)
-    }
-  }, [
-    apiOnline,
-    selectedDatasetFilename,
-    rawCsv,
-    data.length,
-    selectedMetrics,
-    selectedAlgorithms,
-    selectedInstances,
-    alpha,
-    onExplorationLoaded,
-  ])
+      const datasetId = getDatasetCacheId(selectedDatasetFilename, rawCsv)
+      const cacheKey = getExplorationCacheKey(datasetId, params)
+
+      if (!forceRefresh) {
+        const cached = getCachedExploration(cacheKey)
+        if (cached) {
+          setExploration(cached)
+          onExplorationLoaded?.(cached)
+          return
+        }
+      }
+
+      setIsLoadingExplore(true)
+      try {
+        const res = selectedDatasetFilename
+          ? await apiClient.exploreDatasetFromPath(selectedDatasetFilename, params)
+          : await apiClient.exploreDatasetFromCsv(rawCsv || '', params)
+        setCachedExploration(cacheKey, res)
+        setExploration(res)
+        onExplorationLoaded?.(res)
+      } catch {
+        // Keep local fallback table functional even if exploration call fails
+      } finally {
+        setIsLoadingExplore(false)
+      }
+    },
+    [
+      apiOnline,
+      selectedDatasetFilename,
+      rawCsv,
+      data.length,
+      selectedMetrics,
+      selectedAlgorithms,
+      selectedInstances,
+      alpha,
+      onExplorationLoaded,
+    ]
+  )
 
   useEffect(() => {
     fetchExploration()

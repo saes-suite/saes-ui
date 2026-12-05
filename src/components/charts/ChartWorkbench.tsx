@@ -8,6 +8,21 @@ import {
   RankingAnalysisResponse,
 } from '../../api/types'
 import { apiClient } from '../../api/client'
+import {
+  getBayesianCorrelatedTCacheKey,
+  getCachedBayesianCorrelatedT,
+  getCachedEffectSizes,
+  getCachedExploration,
+  getCachedRanking,
+  getDatasetCacheId,
+  getEffectSizesCacheKey,
+  getExplorationCacheKey,
+  getRankingCacheKey,
+  setCachedBayesianCorrelatedT,
+  setCachedEffectSizes,
+  setCachedExploration,
+  setCachedRanking,
+} from '../../lib/workspaceCache'
 import { PlotlyChart } from './PlotlyChart'
 import { PaletteSelector, PaletteColorPicker, SCIENTIFIC_PALETTES } from './PaletteSelector'
 import { ExportToolbar } from './ExportToolbar'
@@ -334,12 +349,20 @@ export const ChartWorkbench = ({
 
   useEffect(() => {
     if (sharedExploration || !apiOnline || (!selectedDatasetFilename && !rawCsv)) return
+    const datasetId = getDatasetCacheId(selectedDatasetFilename, rawCsv)
+    const cacheKey = getExplorationCacheKey(datasetId, { alpha })
+    const cached = getCachedExploration(cacheKey)
+    if (cached) {
+      setLocalExploration(cached)
+      return
+    }
     let cancelled = false
     const loadExplore = async () => {
       try {
         const res = selectedDatasetFilename
           ? await apiClient.exploreDatasetFromPath(selectedDatasetFilename, { alpha })
           : await apiClient.exploreDatasetFromCsv(rawCsv || '', { alpha })
+        setCachedExploration(cacheKey, res)
         if (!cancelled) setLocalExploration(res)
       } catch {
         // Non-blocking
@@ -445,6 +468,33 @@ export const ChartWorkbench = ({
   // Fetch Friedman + Nemenyi CD and Bayesian Simplex ROPE test from SAES Backend API
   useEffect(() => {
     if (!isRankingChart || !activeMetric || !apiOnline) return
+    if (!selectedDatasetFilename && !rawCsv) return
+
+    const resolvedRope = isBayesianChart && ropeMode === 'absolute' ? ropeAbsolute : undefined
+    const resolvedPrior = isBayesianChart ? priorStrength : undefined
+    const resolvedBayesMethod: 'sign' | 'signed-rank' =
+      graphType === 'bayesian-sign' ? 'sign' : 'signed-rank'
+
+    const datasetId = getDatasetCacheId(selectedDatasetFilename, rawCsv)
+    const cacheKey = getRankingCacheKey(datasetId, {
+      metric: activeMetric,
+      alpha,
+      scope: rankingScope,
+      instance: activeInstance,
+      ropePercent,
+      algoA: selectedAlgoA || undefined,
+      algoB: selectedAlgoB || undefined,
+      bayesMethod: resolvedBayesMethod,
+      rope: resolvedRope,
+      priorStrength: resolvedPrior,
+    })
+
+    const cached = getCachedRanking(cacheKey)
+    if (cached) {
+      setRankingError(null)
+      setRankingData(cached)
+      return
+    }
 
     let cancelled = false
     const fetchRankingFromBackend = async () => {
@@ -452,10 +502,6 @@ export const ChartWorkbench = ({
       setRankingError(null)
       try {
         let res: RankingAnalysisResponse
-        const resolvedRope = isBayesianChart && ropeMode === 'absolute' ? ropeAbsolute : undefined
-        const resolvedPrior = isBayesianChart ? priorStrength : undefined
-        const resolvedBayesMethod: 'sign' | 'signed-rank' =
-          graphType === 'bayesian-sign' ? 'sign' : 'signed-rank'
         if (selectedDatasetFilename) {
           res = await apiClient.getRankingFromPath(
             selectedDatasetFilename,
@@ -488,6 +534,7 @@ export const ChartWorkbench = ({
         } else {
           return
         }
+        setCachedRanking(cacheKey, res)
         if (!cancelled) {
           setRankingData(res)
         }
@@ -531,23 +578,34 @@ export const ChartWorkbench = ({
   // Fetch Standardized Effect-Size Forest Plot data from SAES Backend API
   useEffect(() => {
     if (!isForestChart || !singleMetric || !apiOnline) return
+    if (!selectedDatasetFilename && !rawCsv) return
+    const params = {
+      metric: singleMetric,
+      scope: forestScope,
+      instance: forestScope === 'single-instance' ? activeInstance : undefined,
+      reference_algorithm: forestReference || undefined,
+      alpha,
+      paired: forestPaired,
+      p_adjust: 'holm',
+    }
+    const datasetId = getDatasetCacheId(selectedDatasetFilename, rawCsv)
+    const cacheKey = getEffectSizesCacheKey(datasetId, params)
+    const cached = getCachedEffectSizes(cacheKey)
+    if (cached) {
+      setForestError(null)
+      setForestData(cached)
+      return
+    }
+
     let cancelled = false
     const loadForest = async () => {
       setIsLoadingForest(true)
       setForestError(null)
       try {
-        const params = {
-          metric: singleMetric,
-          scope: forestScope,
-          instance: forestScope === 'single-instance' ? activeInstance : undefined,
-          reference_algorithm: forestReference || undefined,
-          alpha,
-          paired: forestPaired,
-          p_adjust: 'holm',
-        }
         const res = selectedDatasetFilename
           ? await apiClient.getEffectSizesFromPath(selectedDatasetFilename, params)
           : await apiClient.getEffectSizesFromCsv(rawCsv || '', params)
+        setCachedEffectSizes(cacheKey, res)
         if (!cancelled) setForestData(res)
       } catch (err: unknown) {
         if (!cancelled) {
@@ -580,24 +638,35 @@ export const ChartWorkbench = ({
   // Fetch Bayesian Correlated t-test Posterior Density from SAES Backend API
   useEffect(() => {
     if (!isCorrTChart || !singleMetric || !apiOnline) return
+    if (!selectedDatasetFilename && !rawCsv) return
+    const parsedRho = corrTRho === 'auto' ? undefined : Number(corrTRho)
+    const params = {
+      metric: singleMetric,
+      algo_a: selectedAlgoA || algorithms[0] || undefined,
+      algo_b: selectedAlgoB || algorithms[1] || undefined,
+      scope: corrTScope,
+      instance: corrTScope === 'single-instance' ? activeInstance : undefined,
+      rope: corrTRope,
+      rho: parsedRho !== undefined && !Number.isNaN(parsedRho) ? parsedRho : undefined,
+    }
+    const datasetId = getDatasetCacheId(selectedDatasetFilename, rawCsv)
+    const cacheKey = getBayesianCorrelatedTCacheKey(datasetId, params)
+    const cached = getCachedBayesianCorrelatedT(cacheKey)
+    if (cached) {
+      setCorrTError(null)
+      setCorrTData(cached)
+      return
+    }
+
     let cancelled = false
     const loadCorrT = async () => {
       setIsLoadingCorrT(true)
       setCorrTError(null)
       try {
-        const parsedRho = corrTRho === 'auto' ? undefined : Number(corrTRho)
-        const params = {
-          metric: singleMetric,
-          algo_a: selectedAlgoA || algorithms[0] || undefined,
-          algo_b: selectedAlgoB || algorithms[1] || undefined,
-          scope: corrTScope,
-          instance: corrTScope === 'single-instance' ? activeInstance : undefined,
-          rope: corrTRope,
-          rho: parsedRho !== undefined && !Number.isNaN(parsedRho) ? parsedRho : undefined,
-        }
         const res = selectedDatasetFilename
           ? await apiClient.getBayesianCorrelatedTFromPath(selectedDatasetFilename, params)
           : await apiClient.getBayesianCorrelatedTFromCsv(rawCsv || '', params)
+        setCachedBayesianCorrelatedT(cacheKey, res)
         if (!cancelled) setCorrTData(res)
       } catch (err: unknown) {
         if (!cancelled) {

@@ -6,7 +6,12 @@ import {
   PostHocCorrectionType,
 } from '../../api/types'
 import { apiClient } from '../../api/client'
-import { getProfilesCacheKey, getCachedProfiles, setCachedProfiles } from '../../lib/workspaceCache'
+import {
+  getCachedProfiles,
+  getDatasetCacheId,
+  getProfilesCacheKey,
+  setCachedProfiles,
+} from '../../lib/workspaceCache'
 import { PlotlyChart } from '../charts/PlotlyChart'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
@@ -75,7 +80,7 @@ export const PerformanceProfilesWorkspace: React.FC<PerformanceProfilesWorkspace
 
   const targetMetric = selectedMetric || availableMetrics[0] || 'HV'
 
-  const datasetId = selectedDatasetFilename || (rawCsv ? `csv-${rawCsv.length}` : 'default')
+  const datasetId = getDatasetCacheId(selectedDatasetFilename, rawCsv)
   const cacheKey = useMemo(
     () => getProfilesCacheKey(datasetId, targetMetric, alpha, pairedDesign, posthocCorrection),
     [datasetId, targetMetric, alpha, pairedDesign, posthocCorrection]
@@ -290,9 +295,8 @@ export const PerformanceProfilesWorkspace: React.FC<PerformanceProfilesWorkspace
     <div className="space-y-5">
       {/* 1. Header & Navigation Controls */}
       <div className="rounded-2xl border border-border/80 bg-card shadow-xs p-5 space-y-4">
-        {/* Top View Subtabs + Actions Row (Matches Statistical Workbench design) */}
         {/* Top View Subtabs + Actions Row */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-border/60">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border/60">
           <div className="inline-flex items-center p-1 rounded-xl bg-muted/60 border border-border/60 gap-1 overflow-x-auto max-w-full shrink-0">
             <button
               type="button"
@@ -337,8 +341,8 @@ export const PerformanceProfilesWorkspace: React.FC<PerformanceProfilesWorkspace
             </button>
           </div>
 
-          {/* Controls at the same height as the left buttons */}
-          <div className="flex items-center justify-end gap-2 ml-auto shrink-0">
+          {/* Controls */}
+          <div className="flex flex-wrap items-center justify-start gap-2 max-w-full min-w-0">
             {/* Metric Selector */}
             {availableMetrics.length > 1 && (
               <SelectDropdown
@@ -346,7 +350,7 @@ export const PerformanceProfilesWorkspace: React.FC<PerformanceProfilesWorkspace
                 value={targetMetric}
                 options={availableMetrics.map((m) => ({ value: m, label: m }))}
                 onChange={setSelectedMetric}
-                triggerClassName="h-8 font-mono font-medium"
+                triggerClassName="h-8 font-mono font-medium max-w-[180px] sm:max-w-[220px]"
               />
             )}
 
@@ -374,7 +378,7 @@ export const PerformanceProfilesWorkspace: React.FC<PerformanceProfilesWorkspace
               variant={pairedDesign ? 'secondary' : 'outline'}
               size="sm"
               onClick={() => setPairedDesign((p) => !p)}
-              className="h-8 gap-1.5 text-xs rounded-lg"
+              className="h-8 gap-1.5 text-xs rounded-lg whitespace-nowrap shrink-0"
               title="Use paired W/T/L tests only when runs share matched seeds (CRN) or identical CV folds"
             >
               <Link2 className="w-3.5 h-3.5" />
@@ -387,7 +391,7 @@ export const PerformanceProfilesWorkspace: React.FC<PerformanceProfilesWorkspace
               variant="outline"
               size="sm"
               onClick={handleCopySummary}
-              className="h-8 gap-1.5 text-xs rounded-lg"
+              className="h-8 gap-1.5 text-xs rounded-lg whitespace-nowrap shrink-0"
               disabled={!data}
             >
               {copiedSummary ? (
