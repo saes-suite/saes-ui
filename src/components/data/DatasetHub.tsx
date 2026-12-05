@@ -11,7 +11,6 @@ import {
   Clock,
   HardDrive,
   CheckCircle2,
-  BookOpen,
   Sparkles,
   Play,
   BarChart3,
@@ -46,7 +45,6 @@ interface DatasetHubProps {
   onVisualize: (filename: string) => void
   onEdit: (filename: string) => void
   onDelete: (filename: string) => void
-  onOpenGuide?: () => void
 }
 
 export const DatasetHub: React.FC<DatasetHubProps> = ({
@@ -60,7 +58,6 @@ export const DatasetHub: React.FC<DatasetHubProps> = ({
   onVisualize,
   onEdit,
   onDelete,
-  onOpenGuide,
 }) => {
   const [isDragging, setIsDragging] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -279,28 +276,6 @@ export const DatasetHub: React.FC<DatasetHubProps> = ({
                   Try Sample Benchmark
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleOpenFileDialog}
-                className="h-9 px-3.5 text-xs gap-1.5 bg-card hover:bg-muted/60 cursor-pointer"
-              >
-                <Upload className="w-3.5 h-3.5 text-primary" />
-                Upload Your CSV
-              </Button>
-              {onOpenGuide && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={onOpenGuide}
-                  className="h-9 px-3 text-xs gap-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  How SAES Works
-                </Button>
-              )}
             </div>
           </div>
         </section>
@@ -320,8 +295,8 @@ export const DatasetHub: React.FC<DatasetHubProps> = ({
             statistical analysis and interactive visualizations.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {!showOnboarding && (
+        {!showOnboarding && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Button
               type="button"
               variant="ghost"
@@ -330,22 +305,10 @@ export const DatasetHub: React.FC<DatasetHubProps> = ({
               className="gap-1.5 text-xs h-9 text-muted-foreground hover:text-foreground cursor-pointer"
             >
               <HelpCircle className="w-3.5 h-3.5" />
-              Quick Start Guide
+              Quick Start
             </Button>
-          )}
-          {onOpenGuide && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onOpenGuide}
-              className="gap-1.5 text-xs h-9 shrink-0 bg-card hover:bg-muted/60 cursor-pointer"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-primary" />
-              Data Format &amp; Tutorial
-            </Button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Hidden file input */}

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Removed duplicate guide/tutorial navigation buttons (`Data Format & Tutorial`, `How SAES Works`, and `Formats & Guide`) from `DatasetHub.tsx` and `ParetoHub.tsx`, keeping the single context-aware `Guide & Tutorial` button in `Header.tsx`.
+
 ## [Released]
 
 ## [0.9.0] — 2026-12-04 (@rorro6787)

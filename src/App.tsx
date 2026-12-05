@@ -463,7 +463,6 @@ export function App() {
             onVisualize={handleVisualize}
             onEdit={handleEdit}
             onDelete={handleDelete}
-            onOpenGuide={() => setView('guide')}
           />
         )}
 
@@ -505,10 +504,6 @@ export function App() {
             onLoadDemo={handleLoadParetoDemo}
             onLoadBundled={handleLoadBundledPareto}
             onStudyCreated={handleParetoStudyCreated}
-            onOpenGuide={() => {
-              setGuideInitialSection('pareto')
-              setView('guide')
-            }}
           />
         )}
 
