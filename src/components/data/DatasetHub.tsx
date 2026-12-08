@@ -17,6 +17,7 @@ import {
   FileDown,
   X,
   HelpCircle,
+  BookOpen,
 } from 'lucide-react'
 import { Button } from '../ui/button'
 import {
@@ -45,6 +46,7 @@ interface DatasetHubProps {
   onVisualize: (filename: string) => void
   onEdit: (filename: string) => void
   onDelete: (filename: string) => void
+  onOpenGuide?: () => void
 }
 
 export const DatasetHub: React.FC<DatasetHubProps> = ({
@@ -58,6 +60,7 @@ export const DatasetHub: React.FC<DatasetHubProps> = ({
   onVisualize,
   onEdit,
   onDelete,
+  onOpenGuide,
 }) => {
   const [isDragging, setIsDragging] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -274,6 +277,18 @@ export const DatasetHub: React.FC<DatasetHubProps> = ({
                 >
                   <Play className="w-3.5 h-3.5 fill-current" />
                   Try Sample Benchmark
+                </Button>
+              )}
+              {onOpenGuide && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onOpenGuide}
+                  className="h-9 px-3.5 text-xs gap-1.5 font-medium bg-card hover:bg-muted/60 cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-primary" />
+                  Guide &amp; Tutorial
                 </Button>
               )}
             </div>

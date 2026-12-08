@@ -419,6 +419,14 @@ export const ChartWorkbench = ({
   const isForestChart = graphType === 'effect-size-forest'
   const isCorrTChart = graphType === 'bayesian-correlated-t'
   const isBackendComputedChart = isRankingChart || isForestChart || isCorrTChart
+  const showInstanceSelector =
+    (!isRankingChart && !isForestChart && !isCorrTChart) ||
+    (isRankingChart && (rankingScope === 'single-instance' || instances.length <= 1)) ||
+    (isForestChart && (forestScope === 'single-instance' || instances.length <= 1)) ||
+    (isCorrTChart && (corrTScope === 'single-instance' || instances.length <= 1))
+  const supportsPalette = !isBayesianChart && !isForestChart && !isCorrTChart
+  const supportsLegend = isCellPlot || isCorrTChart
+  const supportsXTickAngle = isCellPlot || isForestChart || isCorrTChart
 
   const activeInstance = instances.includes(selectedInstance)
     ? selectedInstance
@@ -894,12 +902,15 @@ export const ChartWorkbench = ({
       }
 
       case 'ecdf': {
+        const boldAlgorithms =
+          boldMode === 'all' || boldMode === 'algorithms' || boldMode === 'title-algorithms'
+        const b = (text: string, enabled: boolean) => (enabled ? `<b>${text}</b>` : text)
         return algorithms.map((algo, idx) => {
           const values = filteredRecords.filter((r) => r.algorithm === algo).map((r) => r.value)
           const color = activePalette[idx % activePalette.length]
           return {
             type: 'histogram',
-            name: algo,
+            name: b(algo, boldAlgorithms),
             x: values,
             cumulative: { enabled: true },
             histnorm: 'probability',
@@ -944,6 +955,9 @@ export const ChartWorkbench = ({
 
       case 'plackett-luce': {
         if (!plackettLuceResult || plackettLuceResult.items.length === 0) return []
+        const boldValues = boldMode === 'all' || boldMode === 'values'
+        const b = (text: string, enabled: boolean) => (enabled ? `<b>${text}</b>` : text)
+        const showBarValues = labelMode !== 'none' && labelMode !== 'second'
         const algos = plackettLuceResult.items.map((it) => it.algorithm)
         const colors = algos.map((_, idx) => activePalette[idx % activePalette.length])
         return [
@@ -954,7 +968,11 @@ export const ChartWorkbench = ({
             yaxis: 'y',
             y: algos,
             x: plackettLuceResult.items.map((it) => it.prob_best),
-            text: plackettLuceResult.items.map((it) => `${(it.prob_best * 100).toFixed(1)}%`),
+            text: showBarValues
+              ? plackettLuceResult.items.map((it) =>
+                  b(`${(it.prob_best * 100).toFixed(1)}%`, boldValues)
+                )
+              : undefined,
             textposition: 'outside',
             marker: {
               color: colors,
@@ -1088,11 +1106,15 @@ export const ChartWorkbench = ({
             rightY.push(y)
           }
         })
+        const boldAlgorithms =
+          boldMode === 'all' || boldMode === 'algorithms' || boldMode === 'title-algorithms'
+        const boldValues = boldMode === 'all' || boldMode === 'values'
+        const b = (text: string, enabled: boolean) => (enabled ? `<b>${text}</b>` : text)
         return [
           {
             type: 'scatter',
             mode: 'lines',
-            name: `P(${algo_b} > ${algo_a}) = ${(corrTData.p_right * 100).toFixed(1)}%`,
+            name: `P(${b(algo_b, boldAlgorithms)} > ${b(algo_a, boldAlgorithms)}) = ${b(`${(corrTData.p_right * 100).toFixed(1)}%`, boldValues)}`,
             x: leftX,
             y: leftY,
             fill: 'tozeroy',
@@ -1102,7 +1124,7 @@ export const ChartWorkbench = ({
           {
             type: 'scatter',
             mode: 'lines',
-            name: `P(ROPE) = ${(corrTData.p_rope * 100).toFixed(1)}%`,
+            name: `P(ROPE) = ${b(`${(corrTData.p_rope * 100).toFixed(1)}%`, boldValues)}`,
             x: ropeX,
             y: ropeY,
             fill: 'tozeroy',
@@ -1112,7 +1134,7 @@ export const ChartWorkbench = ({
           {
             type: 'scatter',
             mode: 'lines',
-            name: `P(${algo_a} > ${algo_b}) = ${(corrTData.p_left * 100).toFixed(1)}%`,
+            name: `P(${b(algo_a, boldAlgorithms)} > ${b(algo_b, boldAlgorithms)}) = ${b(`${(corrTData.p_left * 100).toFixed(1)}%`, boldValues)}`,
             x: rightX,
             y: rightY,
             fill: 'tozeroy',
@@ -1267,6 +1289,8 @@ export const ChartWorkbench = ({
     effectiveExploration,
     activeInstance,
     activeMetric,
+    boldMode,
+    labelMode,
   ])
 
   // Plotly Layout configuration with explicit width & height for WYSIWYG scientific paper proportion
@@ -1296,7 +1320,7 @@ export const ChartWorkbench = ({
       topMargin: number
     } => {
       if (titleMode === 'none') {
-        return { titleObj: undefined, hasTitle: false, isTwoLine: false, topMargin: 28 }
+        return { titleObj: { text: '' }, hasTitle: false, isTwoLine: false, topMargin: 28 }
       }
       const contentKind = titleMode.replace(/^top-/, '')
 
@@ -1334,6 +1358,125 @@ export const ChartWorkbench = ({
         isTwoLine,
         topMargin,
       }
+    }
+
+    const showXAxisTitle = labelMode === 'all' || labelMode === 'first'
+    const showYAxisTitle = labelMode === 'all' || labelMode === 'second'
+    const showXTickLabels = labelMode !== 'none' && labelMode !== 'second'
+    const showYTickLabels = labelMode !== 'none' && labelMode !== 'first'
+    const numericTickAngle: number | undefined =
+      xTickAngle !== 'auto' ? Number(xTickAngle) : undefined
+    const numericAngleExtraBottom =
+      numericTickAngle && Math.abs(numericTickAngle) >= 45
+        ? 36
+        : numericTickAngle && Math.abs(numericTickAngle) >= 25
+          ? 22
+          : 0
+    const valueTickFont = {
+      family: fontFamily,
+      color: fgSecondary,
+      size: Math.max(9, fontScale - 1),
+      weight: boldValues ? 'bold' : 'normal',
+    } as Record<string, unknown>
+
+    const buildLegendLayout = ({
+      hasTitle,
+      baseTopMargin,
+      baseBottomMargin,
+      baseRightMargin,
+      legendItemCount,
+      maxLegendLabelLen,
+      extraBottomPx = 0,
+      hasRightAxis = false,
+    }: {
+      hasTitle: boolean
+      baseTopMargin: number
+      baseBottomMargin: number
+      baseRightMargin: number
+      legendItemCount: number
+      maxLegendLabelLen: number
+      extraBottomPx?: number
+      hasRightAxis?: boolean
+    }): {
+      showlegend: boolean
+      legend: Partial<Layout['legend']>
+      topMargin: number
+      bottomMargin: number
+      rightMargin: number
+    } => {
+      const showLegend = legendPlacement !== 'none'
+      let legend: Partial<Layout['legend']> = {}
+      let topMargin = !hasTitle
+        ? legendPlacement === 'top'
+          ? Math.round(44 + fontScale * 1.2)
+          : 28
+        : legendPlacement === 'top'
+          ? baseTopMargin + Math.round(24 + fontScale * 1.1)
+          : baseTopMargin + 8
+      let bottomMargin = baseBottomMargin
+      let rightMargin = baseRightMargin
+
+      if (legendPlacement === 'top') {
+        const estItemW = Math.max(95, maxLegendLabelLen * Math.max(9, fontScale - 1) * 0.62 + 42)
+        const itemsPerRow = Math.max(1, Math.floor(Math.max(280, figureWidth - 100) / estItemW))
+        const legendRows = Math.max(1, Math.ceil(legendItemCount / itemsPerRow))
+        if (legendRows > 1) {
+          topMargin += (legendRows - 1) * (Math.round(fontScale * 1.6) + 6)
+        }
+        legend = {
+          orientation: 'h',
+          x: 0.5,
+          xanchor: 'center',
+          y: 1.03,
+          yanchor: 'bottom',
+          font: { family: fontFamily, size: Math.max(9, fontScale - 1), color: fgPrimary },
+          bgcolor: 'transparent',
+        }
+      } else if (legendPlacement === 'bottom') {
+        const estItemW = Math.max(110, maxLegendLabelLen * Math.max(9, fontScale - 1) * 0.62 + 44)
+        const itemsPerRow = Math.max(1, Math.floor(Math.max(280, figureWidth - 100) / estItemW))
+        const legendRows = Math.max(1, Math.ceil(legendItemCount / itemsPerRow))
+        bottomMargin = Math.max(baseBottomMargin, 96 + extraBottomPx) + (legendRows - 1) * 24
+        const plotAreaHeight = Math.max(180, figureHeight - topMargin - bottomMargin)
+        const clearancePx = 46 + extraBottomPx
+        const yOffset = -(clearancePx / plotAreaHeight)
+
+        legend = {
+          orientation: 'h',
+          x: 0.5,
+          xanchor: 'center',
+          y: yOffset,
+          yanchor: 'top',
+          font: { family: fontFamily, size: Math.max(9, fontScale - 1), color: fgPrimary },
+          bgcolor: 'transparent',
+        }
+      } else if (legendPlacement === 'right') {
+        const legendBoxWidth = Math.min(220, Math.max(120, maxLegendLabelLen * 7 + 40))
+        rightMargin = hasRightAxis ? baseRightMargin + legendBoxWidth : legendBoxWidth
+        legend = {
+          orientation: 'v',
+          x: hasRightAxis ? 1.15 : 1.03,
+          xanchor: 'left',
+          y: 1,
+          yanchor: 'top',
+          font: { family: fontFamily, size: Math.max(9, fontScale - 1), color: fgPrimary },
+          bgcolor: 'transparent',
+        }
+      } else if (legendPlacement === 'inside') {
+        legend = {
+          orientation: 'v',
+          x: 0.98,
+          xanchor: 'right',
+          y: 0.97,
+          yanchor: 'top',
+          font: { family: fontFamily, size: Math.max(9, fontScale - 1), color: fgPrimary },
+          bgcolor: useLightCanvas ? 'rgba(255, 255, 255, 0.88)' : 'rgba(15, 23, 42, 0.88)',
+          bordercolor: borderColor,
+          borderwidth: 1,
+        }
+      }
+
+      return { showlegend: showLegend, legend, topMargin, bottomMargin, rightMargin }
     }
 
     // ── Specialized Layout 1: Critical Distance (CD) Diagram (Demšar 2006) ──
@@ -1656,6 +1799,7 @@ export const ChartWorkbench = ({
 
     // ── Specialized Layout 3: Bayesian Plackett-Luce Dual-Panel Ranking (Calvo et al. 2018) ──
     if (graphType === 'plackett-luce' && plackettLuceResult) {
+      const algos = plackettLuceResult.items.map((it) => it.algorithm)
       const { titleObj, topMargin: plTopMargin } = buildTitleLayout(
         `Metric: ${plackettLuceResult.metric}`,
         `Bayesian Plackett-Luce Ranking (k=${plackettLuceResult.k}, N=${plackettLuceResult.n_blocks} blocks)`,
@@ -1672,35 +1816,55 @@ export const ChartWorkbench = ({
         plot_bgcolor: useLightCanvas ? '#ffffff' : '#0f172a',
         yaxis: {
           autorange: 'reversed',
+          showticklabels: showYTickLabels,
+          tickmode: 'array',
+          tickvals: algos,
+          ticktext: algos.map((a) => b(a, boldAlgorithms)),
           tickfont: { family: fontFamily, size: fontScale, color: fgPrimary },
           automargin: true,
         },
         xaxis: {
           domain: [0, 0.44],
-          title: {
-            text: b('Posterior P(Best)', boldAxes),
-            font: { size: fontScale, color: fgPrimary },
-          },
+          title: showXAxisTitle
+            ? {
+                text: b('Posterior P(Best)', boldAxes),
+                font: { family: fontFamily, size: fontScale, color: fgPrimary },
+              }
+            : { text: '' },
+          showticklabels: showXTickLabels,
+          tickfont: valueTickFont,
           range: [0, 1.15],
           tickformat: '.0%',
           gridcolor: gridColor,
+          automargin: true,
         },
         xaxis2: {
           domain: [0.54, 1.0],
-          title: {
-            text: b('Expected Rank (95% CrI, lower = better)', boldAxes),
-            font: { size: fontScale, color: fgPrimary },
-          },
+          title: showXAxisTitle
+            ? {
+                text: b('Expected Rank (95% CrI, lower = better)', boldAxes),
+                font: { family: fontFamily, size: fontScale, color: fgPrimary },
+              }
+            : { text: '' },
+          showticklabels: showXTickLabels,
+          tickfont: valueTickFont,
           range: [0.7, plackettLuceResult.k + 0.4],
           gridcolor: gridColor,
+          automargin: true,
         },
         showlegend: false,
-        margin: { l: 115, r: 28, t: plTopMargin, b: 64 },
+        margin: {
+          l: showYTickLabels ? 115 : 32,
+          r: 28,
+          t: plTopMargin,
+          b: showXAxisTitle || showXTickLabels ? 64 : 28,
+        },
       }
     }
 
     // ── Specialized Layout 4: Standardized Effect-Size Forest Plot (95% CI) ──
     if (graphType === 'effect-size-forest' && forestData) {
+      const algos = forestData.items.map((it) => it.algorithm)
       const metricTitles: Record<ForestMetricType, string> = {
         hedges_g: "Hedges' g (95% Noncentral-t CI)",
         cohens_d: "Cohen's d (95% Noncentral-t CI)",
@@ -1725,16 +1889,27 @@ export const ChartWorkbench = ({
         paper_bgcolor: useLightCanvas ? '#ffffff' : '#0f172a',
         plot_bgcolor: useLightCanvas ? '#ffffff' : '#0f172a',
         xaxis: {
-          title: {
-            text: b(metricTitles[forestMetric], boldAxes),
-            font: { size: fontScale, color: fgPrimary },
-          },
+          title: showXAxisTitle
+            ? {
+                text: b(metricTitles[forestMetric], boldAxes),
+                font: { family: fontFamily, size: fontScale, color: fgPrimary },
+                standoff: 14 + Math.round(numericAngleExtraBottom * 0.4),
+              }
+            : { text: '' },
+          showticklabels: showXTickLabels,
+          tickangle: numericTickAngle,
+          tickfont: valueTickFont,
           gridcolor: gridColor,
           zeroline: false,
+          automargin: true,
           ...(forestMetric === 'a12' ? { range: [0, 1] } : {}),
         },
         yaxis: {
           autorange: 'reversed',
+          showticklabels: showYTickLabels,
+          tickmode: 'array',
+          tickvals: algos,
+          ticktext: algos.map((a) => b(a, boldAlgorithms)),
           tickfont: { family: fontFamily, size: fontScale, color: fgPrimary },
           automargin: true,
         },
@@ -1749,41 +1924,75 @@ export const ChartWorkbench = ({
           },
         ],
         showlegend: false,
-        margin: { l: 120, r: 32, t: forestTop, b: 64 },
+        margin: {
+          l: showYTickLabels ? 120 : 32,
+          r: 32,
+          t: forestTop,
+          b: showXAxisTitle || showXTickLabels ? 64 + numericAngleExtraBottom : 28,
+        },
       }
     }
 
     // ── Specialized Layout 5: Bayesian Correlated t-Test Posterior Density ──
     if (graphType === 'bayesian-correlated-t' && corrTData) {
-      const { titleObj, topMargin: ctTop } = buildTitleLayout(
+      const ctTitle = buildTitleLayout(
         `Bayesian Correlated t-Test: ${corrTData.algo_a} vs ${corrTData.algo_b}`,
         `Metric: ${singleMetric} (n=${corrTData.n_observations}, ρ=${corrTData.rho.toFixed(3)})`,
         `ROPE = [${corrTData.rope_low}, ${corrTData.rope_high}] • Mean Δ = ${corrTData.mean_diff.toFixed(4)}`,
         fontScale
       )
       const maxY = Math.max(...corrTData.curve_y, 0.1)
+      const maxCtLegendLen = Math.max(
+        `P(${corrTData.algo_a} > ${corrTData.algo_b}) = 100.0%`.length,
+        'Posterior Student-t Density'.length
+      )
+      const ctBaseBottom =
+        (showXAxisTitle || showXTickLabels ? Math.max(64, Math.round(42 + fontScale * 1.8)) : 32) +
+        numericAngleExtraBottom
+      const ctLegend = buildLegendLayout({
+        hasTitle: ctTitle.hasTitle,
+        baseTopMargin: ctTitle.topMargin,
+        baseBottomMargin: ctBaseBottom,
+        baseRightMargin: 32,
+        legendItemCount: 4,
+        maxLegendLabelLen: maxCtLegendLen,
+        extraBottomPx: numericAngleExtraBottom,
+      })
+
       return {
         width: figureWidth,
         height: figureHeight,
         autosize: false,
-        title: titleObj,
+        title: ctTitle.titleObj,
         font: { family: fontFamily, size: fontScale, color: fgSecondary },
         paper_bgcolor: useLightCanvas ? '#ffffff' : '#0f172a',
         plot_bgcolor: useLightCanvas ? '#ffffff' : '#0f172a',
         xaxis: {
-          title: {
-            text: b(`Mean Difference (${corrTData.algo_a} − ${corrTData.algo_b})`, boldAxes),
-            font: { size: fontScale, color: fgPrimary },
-          },
+          title: showXAxisTitle
+            ? {
+                text: b(`Mean Difference (${corrTData.algo_a} − ${corrTData.algo_b})`, boldAxes),
+                font: { family: fontFamily, size: fontScale, color: fgPrimary },
+                standoff: 14 + Math.round(numericAngleExtraBottom * 0.4),
+              }
+            : { text: '' },
+          showticklabels: showXTickLabels,
+          tickangle: numericTickAngle,
+          tickfont: valueTickFont,
           gridcolor: gridColor,
+          automargin: true,
         },
         yaxis: {
-          title: {
-            text: b('Posterior Density', boldAxes),
-            font: { size: fontScale, color: fgPrimary },
-          },
+          title: showYAxisTitle
+            ? {
+                text: b('Posterior Density', boldAxes),
+                font: { family: fontFamily, size: fontScale, color: fgPrimary },
+              }
+            : { text: '' },
+          showticklabels: showYTickLabels,
+          tickfont: valueTickFont,
           gridcolor: gridColor,
           rangemode: 'tozero',
+          automargin: true,
         },
         shapes: [
           {
@@ -1803,55 +2012,84 @@ export const ChartWorkbench = ({
             line: { color: '#d97706', width: 1.8, dash: 'dash' },
           },
         ],
-        legend: {
-          orientation: 'h',
-          x: 0.5,
-          xanchor: 'center',
-          y: -0.22,
-          yanchor: 'top',
-          font: { family: fontFamily, size: Math.max(10, fontScale - 1), color: fgPrimary },
+        legend: ctLegend.legend,
+        showlegend: ctLegend.showlegend,
+        margin: {
+          l: showYAxisTitle || showYTickLabels ? 70 : 32,
+          r: ctLegend.rightMargin,
+          t: ctLegend.topMargin,
+          b: ctLegend.bottomMargin,
         },
-        showlegend: true,
-        margin: { l: 70, r: 32, t: ctTop, b: 96 },
       }
     }
 
     // ── Specialized Layout 6: ECDF Cumulative Step Distribution ──
     if (graphType === 'ecdf') {
-      const { titleObj, topMargin: ecdfTop } = buildTitleLayout(
+      const ecdfTitle = buildTitleLayout(
         `Empirical CDF (ECDF): ${singleMetric}`,
         `Instance: ${activeInstance}`,
         `α = ${alpha}`,
         fontScale
       )
+      const maxAlgoLegendLen = algorithms.reduce((m, a) => Math.max(m, a.length), 8)
+      const ecdfBaseBottom =
+        (showXAxisTitle || showXTickLabels ? Math.max(64, Math.round(42 + fontScale * 1.8)) : 32) +
+        numericAngleExtraBottom
+      const ecdfLegend = buildLegendLayout({
+        hasTitle: ecdfTitle.hasTitle,
+        baseTopMargin: ecdfTitle.topMargin,
+        baseBottomMargin: ecdfBaseBottom,
+        baseRightMargin: 32,
+        legendItemCount: Math.max(1, algorithms.length),
+        maxLegendLabelLen: maxAlgoLegendLen,
+        extraBottomPx: numericAngleExtraBottom,
+      })
+
       return {
         width: figureWidth,
         height: figureHeight,
         autosize: false,
         barmode: 'overlay',
-        title: titleObj,
+        title: ecdfTitle.titleObj,
         font: { family: fontFamily, size: fontScale, color: fgSecondary },
         paper_bgcolor: useLightCanvas ? '#ffffff' : '#0f172a',
         plot_bgcolor: useLightCanvas ? '#ffffff' : '#0f172a',
         xaxis: {
-          title: {
-            text: b(`${singleMetric} Value`, boldAxes),
-            font: { size: fontScale, color: fgPrimary },
-          },
+          title: showXAxisTitle
+            ? {
+                text: b(`${singleMetric} Value`, boldAxes),
+                font: { family: fontFamily, size: fontScale, color: fgPrimary },
+                standoff: 14 + Math.round(numericAngleExtraBottom * 0.4),
+              }
+            : { text: '' },
+          showticklabels: showXTickLabels,
+          tickangle: numericTickAngle,
+          tickfont: valueTickFont,
           gridcolor: gridColor,
+          automargin: true,
         },
         yaxis: {
-          title: {
-            text: b('Cumulative Probability F(x)', boldAxes),
-            font: { size: fontScale, color: fgPrimary },
-          },
+          title: showYAxisTitle
+            ? {
+                text: b('Cumulative Probability F(x)', boldAxes),
+                font: { family: fontFamily, size: fontScale, color: fgPrimary },
+              }
+            : { text: '' },
+          showticklabels: showYTickLabels,
+          tickfont: valueTickFont,
           range: [0, 1.04],
           tickformat: '.0%',
           gridcolor: gridColor,
+          automargin: true,
         },
-        legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: 1.03, yanchor: 'bottom' },
-        showlegend: legendPlacement !== 'none',
-        margin: { l: 74, r: 32, t: ecdfTop + 26, b: 64 },
+        legend: ecdfLegend.legend,
+        showlegend: ecdfLegend.showlegend,
+        margin: {
+          l: showYAxisTitle || showYTickLabels ? 74 : 32,
+          r: ecdfLegend.rightMargin,
+          t: ecdfLegend.topMargin,
+          b: ecdfLegend.bottomMargin,
+        },
       }
     }
 
@@ -1882,85 +2120,28 @@ export const ChartWorkbench = ({
     )
 
     // Configure non-overlapping Legend Placement
-    const showLegend = legendPlacement !== 'none'
-    let legendConfig: Partial<Layout['legend']> = {}
-    const topMargin = !stdTitle.hasTitle
-      ? legendPlacement === 'top'
-        ? Math.round(44 + fontScale * 1.2)
-        : 28
-      : legendPlacement === 'top'
-        ? stdTitle.topMargin + Math.round(22 + fontScale * 1.1)
-        : stdTitle.topMargin + 8
-    let bottomMargin = Math.max(64, Math.round(42 + fontScale * 1.8)) + angleExtraBottom
-
-    const showXAxisTitle = labelMode === 'all' || labelMode === 'first'
-    const showYAxisTitle = labelMode === 'all' || labelMode === 'second'
-    const showXTickLabels = labelMode !== 'none' && labelMode !== 'second'
-    const showYTickLabels = labelMode !== 'none' && labelMode !== 'first'
-
     const baseSideMargin =
       showYAxisTitle || showYTickLabels ? Math.max(74, Math.round(46 + fontScale * 2.2)) : 36
-    let rightMargin = hasRightMetric ? baseSideMargin : 32
-
-    if (legendPlacement === 'top') {
-      legendConfig = {
-        orientation: 'h',
-        x: 0.5,
-        xanchor: 'center',
-        y: 1.03,
-        yanchor: 'bottom',
-        font: { family: fontFamily, size: fontScale - 1, color: fgPrimary },
-        bgcolor: 'transparent',
-      }
-    } else if (legendPlacement === 'bottom') {
-      const legendItemsCount = hasRightMetric ? 2 : 1
-      const legendRows = Math.max(
-        1,
-        Math.ceil((legendItemsCount * 130) / Math.max(300, figureWidth - 100))
-      )
-      bottomMargin = 98 + angleExtraBottom + (legendRows - 1) * 22
-      const plotAreaHeight = Math.max(180, figureHeight - topMargin - bottomMargin)
-      const clearancePx = 48 + angleExtraBottom
-      const yOffset = -(clearancePx / plotAreaHeight)
-
-      legendConfig = {
-        orientation: 'h',
-        x: 0.5,
-        xanchor: 'center',
-        y: yOffset,
-        yanchor: 'top',
-        font: { family: fontFamily, size: fontScale - 1, color: fgPrimary },
-        bgcolor: 'transparent',
-      }
-    } else if (legendPlacement === 'right') {
-      const maxLegendLabelLen = Math.max(
-        singleMetric.length + (hasRightMetric ? 7 : 0),
-        hasRightMetric ? rightMetric.length + 8 : 0
-      )
-      const legendBoxWidth = Math.min(185, Math.max(115, maxLegendLabelLen * 7 + 36))
-      rightMargin = hasRightMetric ? baseSideMargin + legendBoxWidth : legendBoxWidth
-      legendConfig = {
-        orientation: 'v',
-        x: hasRightMetric ? 1.15 : 1.03,
-        xanchor: 'left',
-        y: 1,
-        yanchor: 'top',
-        font: { family: fontFamily, size: fontScale - 1, color: fgPrimary },
-        bgcolor: 'transparent',
-      }
-    } else if (legendPlacement === 'inside') {
-      legendConfig = {
-        orientation: 'v',
-        x: 0.98,
-        xanchor: 'right',
-        y: 0.97,
-        yanchor: 'top',
-        font: { family: fontFamily, size: fontScale - 1, color: fgPrimary },
-        bgcolor: useLightCanvas ? 'rgba(255, 255, 255, 0.88)' : 'rgba(15, 23, 42, 0.88)',
-        bordercolor: borderColor,
-        borderwidth: 1,
-      }
-    }
+    const maxLegendLabelLen = Math.max(
+      singleMetric.length + (hasRightMetric ? 7 : 0),
+      hasRightMetric ? rightMetric.length + 8 : 0
+    )
+    const stdBaseBottom = Math.max(64, Math.round(42 + fontScale * 1.8)) + angleExtraBottom
+    const stdLegend = buildLegendLayout({
+      hasTitle: stdTitle.hasTitle,
+      baseTopMargin: stdTitle.topMargin,
+      baseBottomMargin: stdBaseBottom,
+      baseRightMargin: hasRightMetric ? baseSideMargin : 32,
+      legendItemCount: hasRightMetric ? 2 : 1,
+      maxLegendLabelLen,
+      extraBottomPx: angleExtraBottom,
+      hasRightAxis: hasRightMetric,
+    })
+    const showLegend = stdLegend.showlegend
+    const legendConfig = stdLegend.legend
+    const topMargin = stdLegend.topMargin
+    const bottomMargin = stdLegend.bottomMargin
+    const rightMargin = stdLegend.rightMargin
 
     const leftAxisTitleText = hasRightMetric
       ? `<span style="color:${leftMetricColor}">●</span> ${b(`${singleMetric} Value`, boldAxes)}`
@@ -1992,7 +2173,7 @@ export const ChartWorkbench = ({
               font: { family: fontFamily, size: fontScale, color: fgPrimary },
               standoff: xTitleStandoff,
             }
-          : undefined,
+          : { text: '' },
         showticklabels: showXTickLabels,
         tickmode: 'array',
         tickvals: algorithms,
@@ -2016,7 +2197,7 @@ export const ChartWorkbench = ({
               font: { family: fontFamily, size: fontScale, color: fgPrimary },
               standoff: 12,
             }
-          : undefined,
+          : { text: '' },
         showticklabels: showYTickLabels,
         gridcolor: gridColor,
         zerolinecolor: borderColor,
@@ -2026,7 +2207,7 @@ export const ChartWorkbench = ({
         ticks: showYTickLabels ? 'outside' : '',
         ticklen: 4,
         tickcolor: borderColor,
-        tickfont: { family: fontFamily, color: fgSecondary, size: Math.max(9, fontScale - 1) },
+        tickfont: valueTickFont,
         automargin: true,
       },
       ...(hasRightMetric
@@ -2038,7 +2219,7 @@ export const ChartWorkbench = ({
                     font: { family: fontFamily, size: fontScale, color: fgPrimary },
                     standoff: 12,
                   }
-                : undefined,
+                : { text: '' },
               overlaying: 'y',
               side: 'right',
               showticklabels: showYTickLabels,
@@ -2050,11 +2231,7 @@ export const ChartWorkbench = ({
               ticks: showYTickLabels ? 'outside' : '',
               ticklen: 4,
               tickcolor: borderColor,
-              tickfont: {
-                family: fontFamily,
-                color: fgSecondary,
-                size: Math.max(9, fontScale - 1),
-              },
+              tickfont: valueTickFont,
               automargin: true,
             },
           }
@@ -2208,8 +2385,8 @@ export const ChartWorkbench = ({
               />
             )}
 
-            {/* Instance Picker (Always visible for Box/Violin, or when Single Instance scope is selected) */}
-            {(!isRankingChart || rankingScope === 'single-instance' || instances.length <= 1) && (
+            {/* Instance Picker (only shown when the active chart uses a single instance) */}
+            {showInstanceSelector && (
               <SelectDropdown
                 label="Instance:"
                 value={activeInstance}
@@ -2219,8 +2396,8 @@ export const ChartWorkbench = ({
               />
             )}
 
-            {/* Palette Picker */}
-            {!isBayesianChart && (
+            {/* Palette Picker (only shown for charts using the scientific palette) */}
+            {supportsPalette && (
               <PaletteSelector selectedId={selectedPaletteId} onSelect={setSelectedPaletteId} />
             )}
 
@@ -2491,8 +2668,8 @@ export const ChartWorkbench = ({
               </Button>
             )}
 
-            {/* Legend Placement Selector */}
-            {!isRankingChart && (
+            {/* Legend Placement Selector (only shown for charts with a legend) */}
+            {supportsLegend && (
               <SelectDropdown
                 icon={<ListFilter className="w-3.5 h-3.5" />}
                 label="Legend:"
@@ -2502,8 +2679,8 @@ export const ChartWorkbench = ({
               />
             )}
 
-            {/* X-Axis Labels Angle Selector */}
-            {!isRankingChart && (
+            {/* X-Axis Labels Angle Selector (only shown for charts with a single X-axis) */}
+            {supportsXTickAngle && (
               <SelectDropdown
                 label="X Labels:"
                 value={xTickAngle}
@@ -2560,20 +2737,55 @@ export const ChartWorkbench = ({
                         { value: 'third', label: 'Only Direction (← Better)' },
                         { value: 'none', label: 'None (No Labels)' },
                       ]
-                    : [
-                        { value: 'all', label: 'All (X & Y Labels)' },
-                        { value: 'first', label: 'Only X-Axis Label (Algorithms)' },
-                        {
-                          value: 'second',
-                          label: `Only Y-Axis Label (${
-                            hasRightMetric
-                              ? `${singleMetric} / ${rightMetric}`
-                              : singleMetric || 'Metric'
-                          })`,
-                        },
-                        { value: 'third', label: 'Only Tick Values (No Axis Titles)' },
-                        { value: 'none', label: 'None (No Labels)' },
-                      ]
+                    : graphType === 'ecdf'
+                      ? [
+                          { value: 'all', label: 'All (X & Y Labels)' },
+                          {
+                            value: 'first',
+                            label: `Only X-Axis Label (${singleMetric || 'Metric'})`,
+                          },
+                          { value: 'second', label: 'Only Y-Axis Label (ECDF)' },
+                          { value: 'third', label: 'Only Tick Values (No Axis Titles)' },
+                          { value: 'none', label: 'None (No Labels)' },
+                        ]
+                      : graphType === 'plackett-luce'
+                        ? [
+                            { value: 'all', label: 'All (X Titles & Algorithm Labels)' },
+                            { value: 'first', label: 'Only X-Axis Labels' },
+                            { value: 'second', label: 'Only Algorithm Labels (Y-Axis)' },
+                            { value: 'third', label: 'Only Tick Values (No Axis Titles)' },
+                            { value: 'none', label: 'None (No Labels)' },
+                          ]
+                        : isForestChart
+                          ? [
+                              { value: 'all', label: 'All (X Title & Algorithm Labels)' },
+                              { value: 'first', label: 'Only X-Axis Label (Effect Size)' },
+                              { value: 'second', label: 'Only Algorithm Labels (Y-Axis)' },
+                              { value: 'third', label: 'Only Tick Values (No Axis Titles)' },
+                              { value: 'none', label: 'None (No Labels)' },
+                            ]
+                          : isCorrTChart
+                            ? [
+                                { value: 'all', label: 'All (X & Y Labels)' },
+                                { value: 'first', label: 'Only X-Axis Label (Mean Δ)' },
+                                { value: 'second', label: 'Only Y-Axis Label (Posterior Density)' },
+                                { value: 'third', label: 'Only Tick Values (No Axis Titles)' },
+                                { value: 'none', label: 'None (No Labels)' },
+                              ]
+                            : [
+                                { value: 'all', label: 'All (X & Y Labels)' },
+                                { value: 'first', label: 'Only X-Axis Label (Algorithms)' },
+                                {
+                                  value: 'second',
+                                  label: `Only Y-Axis Label (${
+                                    hasRightMetric
+                                      ? `${singleMetric} / ${rightMetric}`
+                                      : singleMetric || 'Metric'
+                                  })`,
+                                },
+                                { value: 'third', label: 'Only Tick Values (No Axis Titles)' },
+                                { value: 'none', label: 'None (No Labels)' },
+                              ]
               }
               onChange={(val) => setLabelMode(val as LabelMode)}
               align="right"
