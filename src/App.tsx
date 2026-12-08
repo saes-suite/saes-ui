@@ -108,7 +108,6 @@ export function App() {
   const { plugins, hasPlugin, refreshPlugins } = usePlugins(apiOnline)
   const hasParetoPlugin = hasPlugin('pareto')
   const { chatStatus, refreshChatStatus } = useChatCapabilities(apiOnline, multiuserMode)
-  const isChatEnabled = chatStatus.enabled
   const activeDatasetMeta = datasets.find((d) => d.filename === selectedDatasetFilename)
   const isActiveDatasetReadonly = Boolean(
     activeDatasetMeta?.readonly || activeDatasetMeta?.source === 'builtin'
@@ -263,12 +262,6 @@ export function App() {
     chatStatus.mode
   )
 
-  useEffect(() => {
-    if (!isChatEnabled && isChatOpen) {
-      setIsChatOpen(false)
-    }
-  }, [isChatEnabled, isChatOpen, setIsChatOpen])
-
   // Confirm saving dataset with user-chosen name and conflict check
   const handleConfirmSaveDataset = async (finalFilename: string) => {
     if (!saveModalState) return
@@ -406,10 +399,8 @@ export function App() {
           checkHealth()
           refreshChatStatus()
         }}
-        onToggleChat={() => {
-          if (isChatEnabled) setIsChatOpen(!isChatOpen)
-        }}
-        isChatOpen={isChatEnabled && isChatOpen}
+        onToggleChat={() => setIsChatOpen(!isChatOpen)}
+        isChatOpen={isChatOpen}
         onOpenSettings={(tab) =>
           setSettingsModal({
             isOpen: true,
@@ -468,6 +459,10 @@ export function App() {
             onVisualize={handleVisualize}
             onEdit={handleEdit}
             onDelete={handleDelete}
+            onOpenGuide={() => {
+              setGuideInitialSection('overview')
+              setView('guide')
+            }}
           />
         )}
 
@@ -484,10 +479,8 @@ export function App() {
               setView('visualize')
             }}
             onTryParetoDemo={handleLoadParetoDemo}
-            onOpenChat={() => {
-              if (isChatEnabled) setIsChatOpen(true)
-            }}
-            chatEnabled={isChatEnabled}
+            onOpenChat={() => setIsChatOpen(true)}
+            chatEnabled={true}
           />
         )}
 
@@ -600,16 +593,14 @@ export function App() {
               setEditorOriginView('visualize')
               setView('editor')
             }}
-            onOpenChat={() => {
-              if (isChatEnabled) setIsChatOpen(true)
-            }}
+            onOpenChat={() => setIsChatOpen(true)}
             isReadonlyDataset={isActiveDatasetReadonly}
           />
         )}
       </main>
 
-      {/* Floating Action Button for AI Consultant (hidden when chatbot is disabled) */}
-      {isChatEnabled && !isChatOpen && (
+      {/* Floating Action Button for AI Consultant (always visible; shows deployment notice if disabled) */}
+      {!isChatOpen && (
         <button
           type="button"
           onClick={() => setIsChatOpen(true)}
@@ -627,28 +618,26 @@ export function App() {
         </button>
       )}
 
-      {/* Embedded AI Consultant Drawer (hidden cleanly when chatbot is disabled) */}
-      {isChatEnabled && (
-        <ChatDrawer
-          isOpen={isChatOpen}
-          onClose={() => setIsChatOpen(false)}
-          messages={messages}
-          isLoading={isChatLoading}
-          error={chatError}
-          attachment={chatAttachment}
-          onAttachFile={attachChatFile}
-          onClearAttachment={clearChatAttachment}
-          onSendMessage={sendChatMessage}
-          onClearHistory={clearChatHistory}
-          onOpenSettings={() =>
-            setSettingsModal({
-              isOpen: true,
-              initialTab: chatStatus.allow_provider_config ? 'ai' : 'server',
-            })
-          }
-          chatStatus={chatStatus}
-        />
-      )}
+      {/* Embedded AI Consultant Drawer */}
+      <ChatDrawer
+        isOpen={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
+        messages={messages}
+        isLoading={isChatLoading}
+        error={chatError}
+        attachment={chatAttachment}
+        onAttachFile={attachChatFile}
+        onClearAttachment={clearChatAttachment}
+        onSendMessage={sendChatMessage}
+        onClearHistory={clearChatHistory}
+        onOpenSettings={() =>
+          setSettingsModal({
+            isOpen: true,
+            initialTab: chatStatus.allow_provider_config ? 'ai' : 'server',
+          })
+        }
+        chatStatus={chatStatus}
+      />
 
       {/* Settings Modal */}
       <SettingsModal

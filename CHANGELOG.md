@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Audited and fixed all visualization customization controls in `ChartWorkbench.tsx` so every visible option works end-to-end and non-applicable controls are hidden per chart type: wired `Legend`, `X Labels` angle, `Labels` mode, and `Bold` mode into `ECDF`, `Plackett-Luce`, `Effect-Size Forest`, and `Bayesian Correlated t`; cleared hidden titles/axis titles explicitly for `Plotly.react`; and hid `Instance` (when `All Instances` scope is active), `Palette` (for fixed semantic-color charts), `Legend` (for legendless charts), and `X Labels` (for charts without a single X-axis).
+- Fixed `ParetoWorkspace.tsx` controls so `Paper Format` presets and `Width`/`Height` sliders directly resize `EAF Diff` figures without silent clamping, hid `Palette` in Reference-only view, and clarified 3D `Labels` option wording (`All (X, Y & Z Labels)`).
+- Fixed the Analysis Workflow connector line in `GuideVisuals.tsx` so connectors sit cleanly between steps `01`–`06` without crossing through step numbers or extending past step `06`.
+
+### Added
+
+- Added a `Guide & Tutorial` CTA button next to `Try Sample Benchmark` in the Quick Start hero of `DatasetHub.tsx`.
+
+### Changed
+
+- Kept the AI Chatbot launcher button visible even when the chatbot is disabled in a deployment (`mode: 'disabled'`); opening the drawer now displays an informative deployment notice with direct links to install the SAES Desktop App (`https://github.com/saes-suite/saes-bundle/releases`) and read the SAES Documentation (`https://saes-suite.github.io/saes/`).
+
 ## [Released]
 
 ## [0.9.2] — 2026-12-05 (@rorro6787)

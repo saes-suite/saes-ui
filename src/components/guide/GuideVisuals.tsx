@@ -75,30 +75,30 @@ export const WorkflowPipelineDiagram: React.FC = () => {
       </div>
 
       <div className="relative">
-        {/* Continuous horizontal connector line on desktop */}
-        <div
-          className="hidden lg:block absolute top-5 left-8 right-8 h-px bg-gradient-to-r from-border via-primary/35 to-border"
-          aria-hidden="true"
-        />
-
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
-          {steps.map((s) => {
+          {steps.map((s, idx) => {
             const Icon = s.icon
             return (
               <div key={s.step} className="group relative flex flex-col">
                 {/* Node header */}
                 <div className="flex items-center gap-2.5 mb-3">
                   <div
-                    className={`relative z-10 w-10 h-10 rounded-xl border border-border bg-background flex items-center justify-center shadow-xs transition-colors ${s.ring}`}
+                    className={`relative z-10 w-10 h-10 rounded-xl border border-border bg-background flex items-center justify-center shadow-xs transition-colors shrink-0 ${s.ring}`}
                   >
                     <Icon className="w-4 h-4 text-foreground/85" />
                     <span
                       className={`absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ring-2 ring-background ${s.dot}`}
                     />
                   </div>
-                  <span className="text-[11px] font-mono font-semibold text-muted-foreground">
+                  <span className="text-[11px] font-mono font-semibold text-muted-foreground shrink-0">
                     {s.step}
                   </span>
+                  {idx < steps.length - 1 && (
+                    <div
+                      className="hidden lg:block flex-1 h-px bg-gradient-to-r from-primary/35 to-border"
+                      aria-hidden="true"
+                    />
+                  )}
                 </div>
 
                 {/* Card body */}

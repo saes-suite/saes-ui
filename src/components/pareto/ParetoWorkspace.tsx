@@ -501,10 +501,10 @@ export const ParetoWorkspace: React.FC<ParetoWorkspaceProps> = ({
     apiOnline,
   ])
 
-  const diffWidth = Math.max(840, figureWidth)
-  const diffHeight = Math.max(460, figureHeight)
-  const debouncedDiffWidth = Math.max(840, debouncedWidth)
-  const debouncedDiffHeight = Math.max(460, debouncedHeight)
+  const diffWidth = figureWidth
+  const diffHeight = figureHeight
+  const debouncedDiffWidth = debouncedWidth
+  const debouncedDiffHeight = debouncedHeight
 
   // Fetch EAF Diff plot (strictly guarded -> zero 400s)
   useEffect(() => {
@@ -798,193 +798,201 @@ export const ParetoWorkspace: React.FC<ParetoWorkspaceProps> = ({
   }, [coverageData])
 
   // Shared Styling, Typography & Paper Proportions Deck (exact mirror of SAES Core ChartWorkbench)
-  const renderTypographyAndPaperControls = () => (
-    <>
-      {/* Typography, Legend, Title, Labels, Bold & Grid Controls */}
-      <div className="pt-3 border-t border-border/60 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
-          <PaletteSelector selectedId={palette} onSelect={setPalette} />
+  const renderTypographyAndPaperControls = (opts?: { hidePalette?: boolean; is3D?: boolean }) => {
+    const labelOptions = opts?.is3D
+      ? LABEL_OPTIONS.map((opt) =>
+          opt.value === 'all' ? { ...opt, label: 'All (X, Y & Z Labels)' } : opt
+        )
+      : LABEL_OPTIONS
 
-          <SelectDropdown
-            icon={<ListFilter className="w-3.5 h-3.5" />}
-            label="Legend:"
-            value={legendPlacement}
-            options={LEGEND_PLACEMENTS}
-            onChange={(val) => setLegendPlacement(val as ParetoLegendPlacement)}
-          />
+    return (
+      <>
+        {/* Typography, Legend, Title, Labels, Bold & Grid Controls */}
+        <div className="pt-3 border-t border-border/60 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
+            {!opts?.hidePalette && <PaletteSelector selectedId={palette} onSelect={setPalette} />}
 
-          <SelectDropdown
-            label="Size:"
-            value={fontScale}
-            options={FONT_SIZES.map((s) => ({ value: s, label: `${s}pt` }))}
-            onChange={(val) => setFontScale(Number(val))}
-          />
-
-          <SelectDropdown
-            label="Title:"
-            value={titleChoice}
-            options={TITLE_OPTIONS}
-            onChange={(val) => setTitleChoice(val as UITitleChoice)}
-          />
-
-          {titleChoice === 'custom' && (
-            <input
-              type="text"
-              value={customTitle}
-              onChange={(e) => setCustomTitle(e.target.value)}
-              placeholder="Enter custom figure title..."
-              className="h-8 w-52 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            <SelectDropdown
+              icon={<ListFilter className="w-3.5 h-3.5" />}
+              label="Legend:"
+              value={legendPlacement}
+              options={LEGEND_PLACEMENTS}
+              onChange={(val) => setLegendPlacement(val as ParetoLegendPlacement)}
             />
-          )}
 
-          <SelectDropdown
-            label="Labels:"
-            value={labelMode}
-            options={LABEL_OPTIONS}
-            onChange={(val) => setLabelMode(val as ParetoLabelMode)}
-          />
-
-          <SelectDropdown
-            label="Bold:"
-            value={boldMode}
-            options={BOLD_OPTIONS}
-            onChange={(val) => setBoldMode(val as ParetoBoldMode)}
-          />
-
-          <SelectDropdown
-            icon={<Type className="w-3.5 h-3.5" />}
-            label="Font:"
-            value={fontFamily}
-            options={FONT_FAMILIES}
-            onChange={setFontFamily}
-          />
-
-          <Button
-            type="button"
-            variant={showGrid ? 'secondary' : 'outline'}
-            size="sm"
-            onClick={() => setShowGrid((g) => !g)}
-            className="h-8 px-2.5 text-xs gap-1.5"
-            title="Show or hide background coordinate grid"
-          >
-            <Grid3X3 className="w-3.5 h-3.5 text-primary" />
-            {showGrid ? 'Grid: On' : 'Grid: Off'}
-          </Button>
-        </div>
-      </div>
-
-      {/* Scientific Paper Proportions + Width/Height Sliders + Canvas Theme */}
-      <div className="pt-3 border-t border-border/60 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold text-muted-foreground mr-1 flex items-center gap-1.5">
-            <BookOpen className="w-3.5 h-3.5 text-primary" />
-            Paper Format:
-          </span>
-          <div className="flex flex-wrap items-center gap-1 bg-muted/60 p-1 rounded-lg">
-            {PAPER_PRESETS.map((preset) => {
-              const PIcon = preset.icon
-              const isSelected = presetId === preset.id
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => handleSelectPreset(preset)}
-                  title={`${preset.label} — ${preset.description} (${preset.width}×${preset.height}px)`}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                    isSelected
-                      ? 'bg-primary text-primary-foreground shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <PIcon className="w-3.5 h-3.5" />
-                  {preset.shortLabel}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground font-medium">Width:</span>
-            <input
-              type="range"
-              min={420}
-              max={1200}
-              step={10}
-              value={figureWidth}
-              onChange={(e) => {
-                setPresetId('custom')
-                setFigureWidth(Number(e.target.value))
-              }}
-              style={
-                {
-                  '--zoom-percent': `${((figureWidth - 420) / (1200 - 420)) * 100}%`,
-                } as React.CSSProperties
-              }
-              className="zoom-slider w-24"
-              title={`Figure Width: ${figureWidth}px`}
+            <SelectDropdown
+              label="Size:"
+              value={fontScale}
+              options={FONT_SIZES.map((s) => ({ value: s, label: `${s}pt` }))}
+              onChange={(val) => setFontScale(Number(val))}
             />
-            <span className="font-mono font-semibold text-foreground w-12 text-right">
-              {figureWidth}px
-            </span>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground font-medium">Height:</span>
-            <input
-              type="range"
-              min={320}
-              max={850}
-              step={10}
-              value={figureHeight}
-              onChange={(e) => {
-                setPresetId('custom')
-                setFigureHeight(Number(e.target.value))
-              }}
-              style={
-                {
-                  '--zoom-percent': `${((figureHeight - 320) / (850 - 320)) * 100}%`,
-                } as React.CSSProperties
-              }
-              className="zoom-slider w-24"
-              title={`Figure Height: ${figureHeight}px`}
+            <SelectDropdown
+              label="Title:"
+              value={titleChoice}
+              options={TITLE_OPTIONS}
+              onChange={(val) => setTitleChoice(val as UITitleChoice)}
             />
-            <span className="font-mono font-semibold text-foreground w-12 text-right">
-              {figureHeight}px
-            </span>
-          </div>
 
-          {presetId === 'custom' && (
+            {titleChoice === 'custom' && (
+              <input
+                type="text"
+                value={customTitle}
+                onChange={(e) => setCustomTitle(e.target.value)}
+                placeholder="Enter custom figure title..."
+                className="h-8 w-52 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            )}
+
+            <SelectDropdown
+              label="Labels:"
+              value={labelMode}
+              options={labelOptions}
+              onChange={(val) => setLabelMode(val as ParetoLabelMode)}
+            />
+
+            <SelectDropdown
+              label="Bold:"
+              value={boldMode}
+              options={BOLD_OPTIONS}
+              onChange={(val) => setBoldMode(val as ParetoBoldMode)}
+            />
+
+            <SelectDropdown
+              icon={<Type className="w-3.5 h-3.5" />}
+              label="Font:"
+              value={fontFamily}
+              options={FONT_FAMILIES}
+              onChange={setFontFamily}
+            />
+
             <Button
               type="button"
-              variant="ghost"
+              variant={showGrid ? 'secondary' : 'outline'}
               size="sm"
-              onClick={() => handleSelectPreset(PAPER_PRESETS[1])}
-              className="h-7 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
-              title="Reset to Scientific Golden Ratio"
+              onClick={() => setShowGrid((g) => !g)}
+              className="h-8 px-2.5 text-xs gap-1.5"
+              title="Show or hide background coordinate grid"
             >
-              <RotateCcw className="w-3 h-3" />
-              Reset
+              <Grid3X3 className="w-3.5 h-3.5 text-primary" />
+              {showGrid ? 'Grid: On' : 'Grid: Off'}
             </Button>
-          )}
-
-          {isDark && (
-            <Button
-              type="button"
-              variant={paperWhiteBg ? 'secondary' : 'outline'}
-              size="sm"
-              onClick={() => setPaperWhiteBg((prev) => !prev)}
-              className="h-7 px-2.5 text-xs"
-              title="Keep figure background white for paper publication even in dark mode"
-            >
-              {paperWhiteBg ? 'Canvas: Paper White' : 'Canvas: Dark Theme'}
-            </Button>
-          )}
+          </div>
         </div>
-      </div>
-    </>
-  )
+
+        {/* Scientific Paper Proportions + Width/Height Sliders + Canvas Theme */}
+        <div className="pt-3 border-t border-border/60 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-semibold text-muted-foreground mr-1 flex items-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5 text-primary" />
+              Paper Format:
+            </span>
+            <div className="flex flex-wrap items-center gap-1 bg-muted/60 p-1 rounded-lg">
+              {PAPER_PRESETS.map((preset) => {
+                const PIcon = preset.icon
+                const isSelected = presetId === preset.id
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleSelectPreset(preset)}
+                    title={`${preset.label} — ${preset.description} (${preset.width}×${preset.height}px)`}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-primary text-primary-foreground shadow-2xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <PIcon className="w-3.5 h-3.5" />
+                    {preset.shortLabel}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground font-medium">Width:</span>
+              <input
+                type="range"
+                min={420}
+                max={1200}
+                step={10}
+                value={figureWidth}
+                onChange={(e) => {
+                  setPresetId('custom')
+                  setFigureWidth(Number(e.target.value))
+                }}
+                style={
+                  {
+                    '--zoom-percent': `${((figureWidth - 420) / (1200 - 420)) * 100}%`,
+                  } as React.CSSProperties
+                }
+                className="zoom-slider w-24"
+                title={`Figure Width: ${figureWidth}px`}
+              />
+              <span className="font-mono font-semibold text-foreground w-12 text-right">
+                {figureWidth}px
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground font-medium">Height:</span>
+              <input
+                type="range"
+                min={320}
+                max={850}
+                step={10}
+                value={figureHeight}
+                onChange={(e) => {
+                  setPresetId('custom')
+                  setFigureHeight(Number(e.target.value))
+                }}
+                style={
+                  {
+                    '--zoom-percent': `${((figureHeight - 320) / (850 - 320)) * 100}%`,
+                  } as React.CSSProperties
+                }
+                className="zoom-slider w-24"
+                title={`Figure Height: ${figureHeight}px`}
+              />
+              <span className="font-mono font-semibold text-foreground w-12 text-right">
+                {figureHeight}px
+              </span>
+            </div>
+
+            {presetId === 'custom' && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => handleSelectPreset(PAPER_PRESETS[1])}
+                className="h-7 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
+                title="Reset to Scientific Golden Ratio"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset
+              </Button>
+            )}
+
+            {isDark && (
+              <Button
+                type="button"
+                variant={paperWhiteBg ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={() => setPaperWhiteBg((prev) => !prev)}
+                className="h-7 px-2.5 text-xs"
+                title="Keep figure background white for paper publication even in dark mode"
+              >
+                {paperWhiteBg ? 'Canvas: Paper White' : 'Canvas: Dark Theme'}
+              </Button>
+            )}
+          </div>
+        </div>
+      </>
+    )
+  }
 
   if (!summary || !instanceMeta) {
     return (
@@ -1294,7 +1302,10 @@ export const ParetoWorkspace: React.FC<ParetoWorkspaceProps> = ({
             </div>
 
             {/* Rows 3 & 4: Full ChartWorkbench Typography, Legend, Title, Labels, Bold, Grid & Paper Proportions */}
-            {renderTypographyAndPaperControls()}
+            {renderTypographyAndPaperControls({
+              hidePalette: isReferenceOnly,
+              is3D: frontMode === '3d',
+            })}
           </div>
 
           {/* WYSIWYG Scientific Paper Figure Stage — IDENTICAL to ChartWorkbench */}
