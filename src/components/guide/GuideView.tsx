@@ -187,6 +187,15 @@ export const GuideView: React.FC<GuideViewProps> = ({
     URL.revokeObjectURL(url)
   }
 
+  const handleDownloadStaticFile = (assetPath: string, filename: string) => {
+    const link = document.createElement('a')
+    link.href = assetPath
+    link.setAttribute('download', filename)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
+
   const handleLoadExample = async (example: GuideExampleDataset) => {
     if (!apiOnline || loadingExampleId) return
     setLoadingExampleId(example.id)
@@ -218,7 +227,7 @@ export const GuideView: React.FC<GuideViewProps> = ({
       id: 'data-input',
       num: '02',
       label: 'Data Input Format',
-      subtitle: '6-column tidy CSV schema',
+      subtitle: '6-column tidy CSV & Parquet schema',
       icon: FileSpreadsheet,
     },
     {
@@ -309,6 +318,22 @@ export const GuideView: React.FC<GuideViewProps> = ({
             >
               <Download className="w-3.5 h-3.5" />
               Starter CSV
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                handleDownloadStaticFile(
+                  '/samples/saes_starter_template.parquet',
+                  'saes_starter_template.parquet'
+                )
+              }
+              className="gap-1.5 text-xs h-9 bg-background/80 backdrop-blur-xs"
+              title="Download an Apache Parquet starter dataset with the 6-column SAES schema"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Starter Parquet
             </Button>
             <Button
               type="button"
@@ -516,7 +541,7 @@ export const GuideView: React.FC<GuideViewProps> = ({
                     </h2>
                   </div>
                   <Badge variant="outline" className="font-mono text-[11px] w-fit">
-                    UTF-8 CSV • 6 Required Columns
+                    UTF-8 CSV or Apache Parquet • 6 Required Columns
                   </Badge>
                 </div>
 
@@ -731,7 +756,23 @@ export const GuideView: React.FC<GuideViewProps> = ({
                       className="gap-1.5 text-xs h-7 px-2.5"
                     >
                       <Download className="w-3 h-3" />
-                      Download
+                      Download CSV
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        handleDownloadStaticFile(
+                          '/samples/saes_starter_template.parquet',
+                          'saes_starter_template.parquet'
+                        )
+                      }
+                      className="gap-1.5 text-xs h-7 px-2.5"
+                      title="Download the same 6-column starter dataset as an Apache Parquet file"
+                    >
+                      <Download className="w-3 h-3" />
+                      Download Parquet
                     </Button>
                   </div>
                 </div>

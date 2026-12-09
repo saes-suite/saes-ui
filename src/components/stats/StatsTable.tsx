@@ -3256,36 +3256,42 @@ export const StatsTable: React.FC<StatsTableProps> = ({
                     {/* 3. Layout, Orientation & Density */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {/* Orientation */}
-                      <div className="p-3.5 rounded-xl border border-border/70 bg-muted/20 space-y-2">
+                      <div className="min-w-0 p-3.5 rounded-xl border border-border/70 bg-muted/20 space-y-2">
                         <div className="font-bold text-foreground text-xs flex items-center gap-1.5">
-                          <Layout className="w-3.5 h-3.5 text-primary" />
-                          Page Orientation
+                          <Layout className="w-3.5 h-3.5 shrink-0 text-primary" />
+                          <span className="truncate">Page Orientation</span>
                         </div>
                         <div className="grid grid-cols-2 gap-2 pt-1">
                           <button
                             type="button"
                             onClick={() => setPdfOrientation('landscape')}
-                            className={`px-3 py-2 rounded-lg border text-center transition-all cursor-pointer ${
+                            title="Landscape — Wide tables"
+                            className={`min-w-0 overflow-hidden px-3 py-2 rounded-lg border text-center transition-all cursor-pointer ${
                               pdfOrientation === 'landscape'
                                 ? 'bg-primary text-primary-foreground border-primary font-semibold shadow-xs'
                                 : 'bg-card border-border/70 text-muted-foreground hover:text-foreground'
                             }`}
                           >
-                            <div className="text-xs font-bold">Landscape</div>
-                            <div className="text-[10px] opacity-80 mt-0.5">Wide tables</div>
+                            <div className="text-xs font-bold truncate">Landscape</div>
+                            <div className="text-[10px] opacity-80 mt-0.5 truncate">
+                              Wide tables
+                            </div>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => setPdfOrientation('portrait')}
-                            className={`px-3 py-2 rounded-lg border text-center transition-all cursor-pointer ${
+                            title="Portrait — Tall tables"
+                            className={`min-w-0 overflow-hidden px-3 py-2 rounded-lg border text-center transition-all cursor-pointer ${
                               pdfOrientation === 'portrait'
                                 ? 'bg-primary text-primary-foreground border-primary font-semibold shadow-xs'
                                 : 'bg-card border-border/70 text-muted-foreground hover:text-foreground'
                             }`}
                           >
-                            <div className="text-xs font-bold">Portrait</div>
-                            <div className="text-[10px] opacity-80 mt-0.5">Tall tables</div>
+                            <div className="text-xs font-bold truncate">Portrait</div>
+                            <div className="text-[10px] opacity-80 mt-0.5 truncate">
+                              Tall tables
+                            </div>
                           </button>
                         </div>
                       </div>

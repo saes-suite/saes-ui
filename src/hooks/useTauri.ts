@@ -9,7 +9,7 @@ declare global {
 
 export interface TauriHook {
   isTauri: boolean
-  openDesktopFile: () => Promise<{ filename: string; content: string } | null>
+  openDesktopFile: () => Promise<{ filename: string; content: string | File } | null>
   saveDesktopFile: (filename: string, content: string | Blob) => Promise<boolean>
 }
 
@@ -23,20 +23,23 @@ export function useTauri(): TauriHook {
     setIsTauri(detected)
   }, [])
 
-  const openDesktopFile = async (): Promise<{ filename: string; content: string } | null> => {
+  const openDesktopFile = async (): Promise<{
+    filename: string
+    content: string | File
+  } | null> => {
     if (!isTauri) return null
 
     try {
       // Dynamically import Tauri plugins to prevent errors in web mode
       const { open } = await import('@tauri-apps/plugin-dialog')
-      const { readTextFile } = await import('@tauri-apps/plugin-fs')
+      const { readTextFile, readFile } = await import('@tauri-apps/plugin-fs')
 
       const selected = await open({
         multiple: false,
         filters: [
           {
-            name: 'Benchmark CSV Files',
-            extensions: ['csv', 'txt'],
+            name: 'Benchmark Files (CSV, Parquet)',
+            extensions: ['csv', 'txt', 'parquet', 'pq'],
           },
         ],
       })
@@ -46,9 +49,14 @@ export function useTauri(): TauriHook {
       const filePath = typeof selected === 'string' ? selected : selected[0]
       if (!filePath) return null
 
-      const content = await readTextFile(filePath)
       const filename = filePath.split(/[/\\]/).pop() || 'data.csv'
+      if (/\.(parquet|pq)$/i.test(filename)) {
+        const bytes = await readFile(filePath)
+        const file = new File([bytes], filename, { type: 'application/octet-stream' })
+        return { filename, content: file }
+      }
 
+      const content = await readTextFile(filePath)
       return { filename, content }
     } catch (err) {
       console.warn('Tauri open file failed, falling back to standard dialog:', err)

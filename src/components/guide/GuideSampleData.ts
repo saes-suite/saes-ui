@@ -142,8 +142,8 @@ AlgoB,Benchmark_2,Score,2,0.881,true`
 
 export const PYTHON_API_SNIPPET = `import saes
 
-# 1. Load & validate a tidy long-format benchmark CSV
-dataset = saes.load("example_metaheuristics.csv")
+# 1. Load & validate a tidy long-format benchmark CSV or Apache Parquet file
+dataset = saes.load("example_metaheuristics.csv")  # or saes.load("saes_starter_template.parquet")
 assert saes.validate(dataset).is_valid
 
 # 2. Automated cell-level analysis (independent runs by default; paired=True for CV folds)

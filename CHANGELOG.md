@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added Apache Parquet (`.parquet`/`.pq`) dataset upload support across `DatasetHub.tsx`, `SaveDatasetModal.tsx`, `useTauri.ts`, `useAnalysis.ts`, and `App.tsx`, delegating binary parsing and validation to the `saes` REST backend.
+- Added a downloadable starter Apache Parquet sample file (`public/samples/saes_starter_template.parquet`) and `Starter Parquet` / `Download Parquet` buttons in the `Guide & Tutorial` view (`GuideView.tsx`, `GuideSampleData.ts`).
+
+### Fixed
+
+- Fixed `Page Orientation` (`Landscape` / `Portrait`) button labels overflowing their containers in the PDF export modal of `StatsTable.tsx` by applying `min-w-0 overflow-hidden`, `truncate`, and descriptive hover tooltips.
+
 ## [Released]
 
 ## [0.10.0] — 2026-12-08 (@rorro6787)
