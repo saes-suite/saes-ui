@@ -379,8 +379,61 @@ export function useAnalysis() {
   // Upload a new dataset: persists, loads, and immediately validates without race conditions
   const uploadAndLoadDataset = useCallback(
     async (fileOrContent: File | string, filename: string = 'benchmark.csv') => {
-      const csvText = typeof fileOrContent === 'string' ? fileOrContent : await fileOrContent.text()
+      const isParquet = fileOrContent instanceof File && /\.(parquet|pq)$/i.test(filename)
       clearWorkspaceCache(filename)
+
+      if (isParquet) {
+        setState((prev) => ({
+          ...prev,
+          filename,
+          isValidating: true,
+          error: null,
+        }))
+
+        if (!state.apiOnline) {
+          setState((prev) => ({
+            ...prev,
+            isValidating: false,
+            error: 'API connection is required to upload and parse Parquet datasets.',
+          }))
+          return { records: [], summary: null, validation: buildValidationReport(null, '') }
+        }
+
+        try {
+          const item = await apiClient.uploadDataset(fileOrContent, filename)
+          clearWorkspaceCache(item.filename)
+          const detail = await apiClient.getDataset(item.filename)
+          const csvText = detail.content
+          const records = parseCsvRecords(csvText)
+          const summary = computeSummary(records, item.filename)
+          const backendVal = await apiClient.validateCsv(csvText, item.filename)
+          const validation = buildValidationReport(backendVal, csvText)
+          await fetchDatasets()
+
+          setState((prev) => ({
+            ...prev,
+            rawCsv: csvText,
+            filename: item.filename,
+            records,
+            summary,
+            validation,
+            selectedDatasetFilename: item.filename,
+            isValidating: false,
+          }))
+
+          return { records, summary, validation }
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : String(err)
+          setState((prev) => ({
+            ...prev,
+            isValidating: false,
+            error: `Failed to upload Parquet dataset '${filename}': ${message}`,
+          }))
+          throw err
+        }
+      }
+
+      const csvText = typeof fileOrContent === 'string' ? fileOrContent : await fileOrContent.text()
 
       const records = parseCsvRecords(csvText)
       const summary = computeSummary(records, filename)

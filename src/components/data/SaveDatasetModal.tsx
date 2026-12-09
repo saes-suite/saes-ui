@@ -20,20 +20,24 @@ export const SaveDatasetModal: React.FC<SaveDatasetModalProps> = ({
   onConfirm,
   isSubmitting = false,
 }) => {
-  const initialStem = defaultFilename.replace(/\.csv$/i, '')
+  const extMatch = defaultFilename.match(/\.(parquet|pq|csv)$/i)
+  const targetExt = extMatch ? `.${extMatch[1].toLowerCase()}` : '.csv'
+  const stripExt = (name: string) => name.replace(/\.(parquet|pq|csv)$/i, '')
+
+  const initialStem = stripExt(defaultFilename)
   const [datasetName, setDatasetName] = useState(initialStem)
 
   useEffect(() => {
     if (isOpen) {
-      setDatasetName(defaultFilename.replace(/\.csv$/i, ''))
+      setDatasetName(stripExt(defaultFilename))
     }
   }, [isOpen, defaultFilename])
 
   if (!isOpen) return null
 
-  // Sanitize name: remove leading/trailing spaces, remove any trailing .csv if user typed it
-  const cleanStem = datasetName.trim().replace(/\.csv$/i, '')
-  const targetFilename = cleanStem ? `${cleanStem}.csv` : ''
+  // Sanitize name: remove leading/trailing spaces and any trailing extension
+  const cleanStem = stripExt(datasetName.trim())
+  const targetFilename = cleanStem ? `${cleanStem}${targetExt}` : ''
 
   // Check if filename already exists
   const isConflict = Boolean(
@@ -90,7 +94,7 @@ export const SaveDatasetModal: React.FC<SaveDatasetModalProps> = ({
                   className="flex-1 px-3 py-2 text-xs bg-transparent focus:outline-none font-mono text-foreground"
                 />
                 <span className="px-3 py-2 text-xs text-muted-foreground font-mono select-none bg-muted/40 border-l border-border/60">
-                  .csv
+                  {targetExt}
                 </span>
               </div>
               <p className="text-[11px] text-muted-foreground">

@@ -42,7 +42,7 @@ interface DatasetHubProps {
   >
   selectedDatasetFilename: string | null
   onUpload: (fileOrContent: File | string, filename: string) => void
-  onOpenDesktopDialog: () => Promise<{ filename: string; content: string } | null>
+  onOpenDesktopDialog: () => Promise<{ filename: string; content: string | File } | null>
   onVisualize: (filename: string) => void
   onEdit: (filename: string) => void
   onDelete: (filename: string) => void
@@ -114,6 +114,10 @@ export const DatasetHub: React.FC<DatasetHubProps> = ({
   }
 
   const processFile = (file: File) => {
+    if (/\.(parquet|pq)$/i.test(file.name)) {
+      onUpload(file, file.name)
+      return
+    }
     const reader = new FileReader()
     reader.onload = (event) => {
       const text = event.target?.result as string
@@ -330,7 +334,7 @@ export const DatasetHub: React.FC<DatasetHubProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".csv,.txt"
+        accept=".csv,.txt,.parquet,.pq"
         onChange={handleFileInputChange}
         className="hidden"
       />
@@ -360,7 +364,7 @@ export const DatasetHub: React.FC<DatasetHubProps> = ({
         </div>
 
         <h3 className="text-xs sm:text-sm font-semibold text-foreground mb-1">
-          Drop your benchmark CSV file here, or{' '}
+          Drop your benchmark CSV or Parquet file here, or{' '}
           <span className="text-primary underline underline-offset-2">browse</span>
         </h3>
         <p className="text-[11px] text-muted-foreground">

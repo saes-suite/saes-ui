@@ -55,7 +55,7 @@ export function App() {
 
   const [saveModalState, setSaveModalState] = useState<{
     isOpen: boolean
-    content: string
+    content: File | string
     defaultFilename: string
     onSaved?: () => void
   } | null>(null)
@@ -266,13 +266,28 @@ export function App() {
   const handleConfirmSaveDataset = async (finalFilename: string) => {
     if (!saveModalState) return
     const { content, onSaved } = saveModalState
-    await uploadAndLoadDataset(content, finalFilename)
-    onSaved?.()
-    setSaveModalState(null)
+    try {
+      await uploadAndLoadDataset(content, finalFilename)
+      onSaved?.()
+      setSaveModalState(null)
+    } catch {
+      setSaveModalState(null)
+    }
   }
 
   // Handle new dataset upload: intelligently check structure, missing columns, or mapping needs
   const handleUpload = async (fileOrContent: File | string, uploadFilename: string) => {
+    // Parquet files are binary and validated server-side by `saes.load()`
+    if (fileOrContent instanceof File && /\.(parquet|pq)$/i.test(uploadFilename)) {
+      setSaveModalState({
+        isOpen: true,
+        content: fileOrContent,
+        defaultFilename: uploadFilename,
+        onSaved: () => setView('visualize'),
+      })
+      return
+    }
+
     const csvText = typeof fileOrContent === 'string' ? fileOrContent : await fileOrContent.text()
 
     // 1. Inspect dataset structure immediately
