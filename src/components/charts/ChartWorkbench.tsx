@@ -2622,8 +2622,8 @@ export const ChartWorkbench = ({
                   options={[
                     { value: 'auto', label: 'Auto (1/(n-1))' },
                     { value: '0', label: '0.00 (Independent)' },
-                    { value: '0.111111', label: '1/9 (10-Fold CV)' },
-                    { value: '0.25', label: '1/4 (5-Fold CV)' },
+                    { value: '0.1', label: '1/10 (10-Fold CV)' },
+                    { value: '0.2', label: '1/5 (5-Fold CV)' },
                     { value: '0.5', label: '1/2 (2-Fold CV)' },
                   ]}
                   onChange={setCorrTRho}
