@@ -7,12 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Released]
+
+## [0.11.1] — 2026-12-11 (@rorro6787)
+
 ### Fixed
 
 - Fixed the `CV Corr ρ` dropdown presets for the Bayesian Correlated t-test in `ChartWorkbench.tsx` so 10-fold CV passes `ρ = 1/10` (`0.1`) and 5-fold CV passes `ρ = 1/5` (`0.2`), matching the backend variance formula `1/n + ρ/(1 - ρ)` (`1/9` and `1/4`, respectively).
 - Removed the deprecated `baseUrl` compiler option from `tsconfig.json` for TypeScript 6/7 compatibility.
-
-## [Released]
 
 ## [0.11.0] — 2026-12-09 (@rorro6787)
 
