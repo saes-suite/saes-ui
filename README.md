@@ -7,6 +7,8 @@
 > **Stochastic Algorithm Evaluation Suite (SAES)**  
 > Thin-client publication-grade interactive workbench for frequentist, exact Bayesian, equivalence (TOST), power/sensitivity (MDES), and Dolan–Moré meta-benchmark analysis — backed 100% by the `saes` (`:8060`) and `saes-ai` (`:8070`) Python REST APIs.
 
+🌐 **Live Web App:** [https://khaos.uma.es/saes/](https://khaos.uma.es/saes/)
+
 ---
 
 ## 🏛️ Architecture Overview (API-First & Thin Client)
