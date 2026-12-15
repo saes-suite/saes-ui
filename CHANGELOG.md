@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Released]
+
+## [0.11.2] — 2026-12-15 (@rorro6787)
+
 ### Added
 
 - Added a `Normalize fronts with reference front (jMetal convention)` checkbox (enabled by default) to the Pareto indicator extraction panel in `ParetoWorkspace.tsx` and `ParetoToDatasetRequest` (`src/api/types.ts`).
-
-## [Released]
 
 ## [0.11.1] — 2026-12-11 (@rorro6787)
 
