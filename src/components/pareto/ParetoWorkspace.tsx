@@ -324,6 +324,7 @@ export const ParetoWorkspace: React.FC<ParetoWorkspaceProps> = ({
     'Spacing',
   ])
   const [targetDatasetName, setTargetDatasetName] = useState(`${collectionName}_indicators.csv`)
+  const [normalizeIndicators, setNormalizeIndicators] = useState(true)
   const [isConvertingDataset, setIsConvertingDataset] = useState(false)
   const [conversionSuccess, setConversionSuccess] = useState<string | null>(null)
 
@@ -775,6 +776,7 @@ export const ParetoWorkspace: React.FC<ParetoWorkspaceProps> = ({
       const res = await apiClient.convertParetoToDataset(collectionName, {
         dataset_filename: targetDatasetName.trim() || `${collectionName}_indicators.csv`,
         indicators: selectedIndicators,
+        normalize: normalizeIndicators,
       })
       setConversionSuccess(
         `Created '${res.filename}' (${res.row_count} rows across ${res.metrics.join(', ')}). Opening SAES Statistical Workbench...`
@@ -1661,6 +1663,23 @@ export const ParetoWorkspace: React.FC<ParetoWorkspaceProps> = ({
                   )
                 })}
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={normalizeIndicators}
+                  onChange={(e) => setNormalizeIndicators(e.target.checked)}
+                  className="rounded border-input accent-primary h-3.5 w-3.5"
+                />
+                <span className="font-semibold">
+                  Normalize fronts with reference front (jMetal convention)
+                </span>
+                <span className="text-muted-foreground">
+                  — uncheck to compute raw unnormalized indicators
+                </span>
+              </label>
             </div>
 
             <div className="space-y-2">

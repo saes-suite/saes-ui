@@ -1201,6 +1201,7 @@ export interface ParetoToDatasetRequest {
   indicators: string[]
   instances?: string[] | null
   algorithms?: string[] | null
+  normalize?: boolean
   seed?: number
 }
 
