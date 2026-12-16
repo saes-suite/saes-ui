@@ -39,7 +39,7 @@ interface ChatDrawerProps {
   chatStatus?: ChatStatusResponse
 }
 
-const SAES_APP_INSTALL_URL = 'https://github.com/saes-suite/saes-bundle/releases'
+const SAES_APP_INSTALL_URL = 'https://github.com/saes-suite/saes-studio/releases'
 const SAES_DOCS_URL = 'https://saes-suite.github.io/saes/'
 
 export const ChatDrawer: React.FC<ChatDrawerProps> = ({
