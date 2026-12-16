@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [Released]
+
+## [0.11.3] — 2026-12-16 (@rorro6787)
+
 ### Changed
 
 - Updated the desktop installer release URL in `ChatDrawer.tsx` from `saes-suite/saes-bundle` to `saes-suite/saes-studio`.
-
-## [Released]
 
 ## [0.11.2] — 2026-12-15 (@rorro6787)
 
